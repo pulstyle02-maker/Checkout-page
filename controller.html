@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Apex Motion Controller</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: #111827;
+      --border: rgba(56, 189, 248, 0.25);
+      --accent: #38bdf8;
+      --gas: #22c55e;
+      --brake: #f43f5e;
+      --nitro: #a855f7;
+      --warn: #f59e0b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      touch-action: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Setup Screen */
+    .setup-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: radial-gradient(circle at top, #0f172a, #050811);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+      touch-action: auto;
+    }
+    .setup-screen.hidden { display: none; }
+    .setup-card {
+      width: 100%;
+      max-width: 400px;
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+      touch-action: auto;
+    }
+    .setup-card h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      color: var(--accent);
+    }
+    .setup-card p {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    input[type="text"], select {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: #020617;
+      color: #fff;
+      font-size: 22px;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: 0.2em;
+      margin-bottom: 14px;
+      touch-action: auto;
+    }
+    select {
+      font-size: 14px;
+      letter-spacing: normal;
+      text-align: left;
+      font-weight: 600;
+    }
+    .connect-btn {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .setup-status {
+      margin-top: 12px;
+      font-size: 13px;
+      text-align: center;
+      color: var(--warn);
+      min-height: 18px;
+    }
+
+    /* Main Controller Layout */
+    .controller-ui {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      padding: 10px 12px;
+      gap: 10px;
+      transition: background 0.12s;
+    }
+    .controller-ui.crash-flash {
+      background: rgba(244, 63, 94, 0.32);
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(17, 24, 39, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px 12px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--warn);
+    }
+    .pill.ok { color: var(--gas); }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+    }
+    .top-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .mini-btn {
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-btn.active {
+      background: rgba(34, 197, 94, 0.22);
+      border-color: var(--gas);
+      color: var(--gas);
+    }
+
+    /* Center Play Zone */
+    .play-zone {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr 1fr;
+      gap: 10px;
+      align-items: stretch;
+      min-height: 0;
+    }
+
+    .pedal {
+      border-radius: 18px;
+      border: 2px solid rgba(255,255,255,0.12);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 18px;
+      letter-spacing: 0.08em;
+      transition: transform 0.06s, box-shadow 0.06s, background 0.06s;
+      position: relative;
+      overflow: hidden;
+    }
+    .pedal small {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .pedal-brake {
+      background: linear-gradient(180deg, rgba(244, 63, 94, 0.14), rgba(244, 63, 94, 0.28));
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+    }
+    .pedal-brake.pressed {
+      background: rgba(244, 63, 94, 0.55);
+      box-shadow: 0 0 28px rgba(244, 63, 94, 0.5);
+      transform: scale(0.97);
+    }
+    .pedal-gas {
+      background: linear-gradient(180deg, rgba(34, 197, 94, 0.14), rgba(34, 197, 94, 0.28));
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+    .pedal-gas.pressed {
+      background: rgba(34, 197, 94, 0.55);
+      box-shadow: 0 0 28px rgba(34, 197, 94, 0.5);
+      transform: scale(0.97);
+    }
+
+    /* Steering Wheel + Attitude Display */
+    .wheel-hub {
+      background: rgba(17, 24, 39, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      position: relative;
+    }
+    .wheel-svg-wrap {
+      width: min(170px, 34vw, 34vh);
+      height: min(170px, 34vw, 34vh);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .wheel-svg {
+      width: 100%;
+      height: 100%;
+      transition: transform 0.03s linear;
+    }
+    .speed-badge {
+      position: absolute;
+      text-align: center;
+      pointer-events: none;
+    }
+    .speed-badge .val {
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1;
+    }
+    .speed-badge .unit {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .action-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      width: 100%;
+      justify-content: center;
+    }
+    .act-btn {
+      flex: 1;
+      max-width: 110px;
+      padding: 10px 6px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(30, 41, 59, 0.9);
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      text-align: center;
+    }
+    .act-btn.nitro { border-color: rgba(168, 85, 247, 0.6); color: #d8b4fe; }
+    .act-btn.nitro.pressed { background: rgba(168, 85, 247, 0.55); }
+    .act-btn.drift.pressed { background: rgba(245, 158, 11, 0.55); }
+    .act-btn.horn.pressed { background: rgba(56, 189, 248, 0.55); }
+
+    /* Bottom Sensor Telemetry Bar */
+    .telemetry-bar {
+      background: rgba(17, 24, 39, 0.88);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+    }
+    .t-cell b {
+      display: block;
+      color: var(--accent);
+      font-size: 10px;
+      margin-bottom: 2px;
+    }
+    .fallback-slider {
+      display: none;
+      margin-top: 6px;
+      width: 90%;
+    }
+    .fallback-slider.show { display: block; }
+
+    /* Settings Drawer */
+    .settings-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 40;
+      touch-action: auto;
+    }
+    .settings-modal.show { display: flex; }
+    .settings-box {
+      width: 100%;
+      max-width: 380px;
+      background: #111827;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      touch-action: auto;
+    }
+    .setting-row { margin-bottom: 14px; touch-action: auto; }
+    .setting-row input[type="range"] { width: 100%; touch-action: auto; }
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-size: 14px;
+      touch-action: auto;
+    }
+  </style>
+</head>
+<body>
+  <!-- Pairing & Permission Screen -->
+  <div id="setupScreen" class="setup-screen">
+    <div class="setup-card">
+      <h1>Motion Controller</h1>
+      <p>Enter the 6-digit code shown on <b>car-game.html</b>. Tap Connect to enable full 9-axis motion tracking (Gyro + Accelerometer + Orientation).</p>
+
+      <label for="codeInput">Pairing Code</label>
+      <input id="codeInput" type="text" inputmode="numeric" maxlength="6" placeholder="000000" />
+
+      <label for="modeSelect">Holding Style</label>
+      <select id="modeSelect">
+        <option value="landscape">Landscape Steering Wheel (2 Hands)</option>
+        <option value="portrait">Portrait Tilt (1 Hand)</option>
+        <option value="yaw">Upright 360° Wheel (Compass Yaw)</option>
+      </select>
+
+      <button id="connectBtn" class="connect-btn">Connect &amp; Enable Motion</button>
+      <div id="setupStatus" class="setup-status"></div>
+    </div>
+  </div>
+
+  <!-- Active Controller Interface -->
+  <div id="controllerUI" class="controller-ui">
+    <div class="topbar">
+      <div id="connPill" class="pill"><span class="dot"></span><span id="connLabel">Connecting...</span></div>
+      <div class="top-actions">
+        <button id="calibrateBtn" class="mini-btn">Zero / Center</button>
+        <button id="motionPedalsBtn" class="mini-btn">Motion Gas: OFF</button>
+        <button id="settingsBtn" class="mini-btn">Settings</button>
+      </div>
+    </div>
+
+    <div class="play-zone">
+      <!-- Left Pedal: Brake / Reverse -->
+      <div id="brakePedal" class="pedal pedal-brake">
+        BRAKE
+        <small>Hold to slow</small>
+      </div>
+
+      <!-- Center: Live Motion Wheel + Action Buttons -->
+      <div class="wheel-hub">
+        <div class="wheel-svg-wrap">
+          <svg id="wheelSvg" class="wheel-svg" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" fill="none" stroke="#1e293b" stroke-width="12" />
+            <circle cx="60" cy="60" r="50" fill="none" stroke="#38bdf8" stroke-width="4" />
+            <rect x="56" y="4" width="8" height="14" rx="2" fill="#f43f5e" />
+            <line x1="12" y1="60" x2="108" y2="60" stroke="#334155" stroke-width="8" stroke-linecap="round" />
+            <line x1="60" y1="60" x2="60" y2="108" stroke="#334155" stroke-width="8" stroke-linecap="round" />
+            <circle cx="60" cy="60" r="19" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5" />
+          </svg>
+          <div class="speed-badge">
+            <div id="hudSpeed" class="val">0</div>
+            <div class="unit">KM/H</div>
+          </div>
+        </div>
+
+        <!-- Shown only if no motion sensors detected (e.g. Desktop testing) -->
+        <input id="fallbackSteer" class="fallback-slider" type="range" min="-1" max="1" step="0.02" value="0" />
+
+        <div class="action-row">
+          <div id="nitroBtn" class="act-btn nitro">NITRO<br><small style="font-weight:500;opacity:0.75">or Shake</small></div>
+          <div id="driftBtn" class="act-btn drift">DRIFT<br><small style="font-weight:500;opacity:0.75">Handbrake</small></div>
+          <div id="hornBtn" class="act-btn horn">HORN<br><small style="font-weight:500;opacity:0.75">Beep</small></div>
+        </div>
+      </div>
+
+      <!-- Right Pedal: Gas / Throttle -->
+      <div id="gasPedal" class="pedal pedal-gas">
+        GAS
+        <small>Hold to drive</small>
+      </div>
+    </div>
+
+    <!-- Live Full Motion Telemetry -->
+    <div class="telemetry-bar">
+      <div class="t-cell"><b>ORIENTATION</b><span id="telOrient">α:0 β:0 γ:0</span></div>
+      <div class="t-cell"><b>ACCEL (m/s²)</b><span id="telAccel">x:0 y:0 z:0</span></div>
+      <div class="t-cell"><b>GYRO (°/s)</b><span id="telGyro">0°/s</span></div>
+      <div class="t-cell"><b>STEER / G</b><span id="telSteer">0.00 | 1.0g</span></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="settings-modal">
+    <div class="settings-box">
+      <h3 style="margin:0 0 14px; color:var(--accent);">Motion Calibration</h3>
+      <div class="setting-row">
+        <label>Steering Mode</label>
+        <select id="modeSelect2">
+          <option value="landscape">Landscape Steering Wheel</option>
+          <option value="portrait">Portrait Tilt</option>
+          <option value="yaw">Upright 360° Wheel (Yaw)</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label>Steering Sensitivity (<span id="sensVal">1.3</span>x)</label>
+        <input id="sensRange" type="range" min="0.5" max="2.5" step="0.1" value="1.3" />
+      </div>
+      <div class="setting-row">
+        <label>Center Deadzone (<span id="deadVal">4</span>°)</label>
+        <input id="deadRange" type="range" min="0" max="12" step="1" value="4" />
+      </div>
+      <div class="check-row">
+        <span>Invert Steering</span>
+        <input id="invertChk" type="checkbox" />
+      </div>
+      <div class="check-row">
+        <span>Shake Phone for Nitro</span>
+        <input id="shakeChk" type="checkbox" checked />
+      </div>
+      <button id="closeSettingsBtn" class="connect-btn">Done</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. STATE & SETTINGS
+    // =========================================================
+    const setupScreen = document.getElementById('setupScreen');
+    const codeInput = document.getElementById('codeInput');
+    const modeSelect = document.getElementById('modeSelect');
+    const modeSelect2 = document.getElementById('modeSelect2');
+    const connectBtn = document.getElementById('connectBtn');
+    const setupStatus = document.getElementById('setupStatus');
+
+    const controllerUI = document.getElementById('controllerUI');
+    const connPill = document.getElementById('connPill');
+    const connLabel = document.getElementById('connLabel');
+    const wheelSvg = document.getElementById('wheelSvg');
+    const hudSpeed = document.getElementById('hudSpeed');
+    const fallbackSteer = document.getElementById('fallbackSteer');
+
+    const telOrient = document.getElementById('telOrient');
+    const telAccel = document.getElementById('telAccel');
+    const telGyro = document.getElementById('telGyro');
+    const telSteer = document.getElementById('telSteer');
+
+    const cfg = {
+      mode: 'landscape',
+      sensitivity: 1.3,
+      deadzoneDeg: 4,
+      invert: false,
+      motionPedals: false,
+      shakeNitro: true
+    };
+
+    const sensors = {
+      hasOrientation: false,
+      hasMotion: false,
+      alpha: 0, beta: 0, gamma: 0,
+      ax: 0, ay: 0, az: 0,
+      gx: 0, gy: 0, gz: 0,
+      rotAlpha: 0, rotBeta: 0, rotGamma: 0,
+      gForce: 1,
+      shakeTimer: 0
+    };
+
+    const calibration = {
+      alpha: 0,
+      beta: 0,
+      gamma: 0,
+      needsZero: true
+    };
+
+    const inputState = {
+      steer: 0,
+      gasPressed: false,
+      brakePressed: false,
+      nitroPressed: false,
+      driftPressed: false,
+      hornPressed: false
+    };
+
+    // =========================================================
+    // 2. FULL MOTION TRACKING (Orientation + Accel + Gyro)
+    // =========================================================
+    function shortestAngleDiff(angle, origin) {
+      let d = ((angle - origin + 540) % 360) - 180;
+      return d;
+    }
+
+    function getScreenAngle() {
+      if (screen.orientation && typeof screen.orientation.angle === 'number') {
+        return screen.orientation.angle;
+      }
+      return typeof window.orientation === 'number' ? window.orientation : 0;
+    }
+
+    function calibrateCenter() {
+      calibration.alpha = sensors.alpha;
+      calibration.beta = sensors.beta;
+      calibration.gamma = sensors.gamma;
+      calibration.needsZero = false;
+      if (navigator.vibrate) navigator.vibrate(25);
+    }
+
+    function onOrientation(e) {
+      if (e.beta === null && e.gamma === null && e.alpha === null) return;
+      sensors.hasOrientation = true;
+      fallbackSteer.classList.remove('show');
+
+      sensors.alpha = e.alpha ?? 0;
+      sensors.beta = e.beta ?? 0;
+      sensors.gamma = e.gamma ?? 0;
+
+      if (calibration.needsZero) {
+        calibrateCenter();
+      }
+    }
+
+    function onMotion(e) {
+      sensors.hasMotion = true;
+      const acc = e.acceleration || {};
+      const accG = e.accelerationIncludingGravity || {};
+      const rot = e.rotationRate || {};
+
+      sensors.ax = acc.x ?? 0;
+      sensors.ay = acc.y ?? 0;
+      sensors.az = acc.z ?? 0;
+
+      sensors.gx = accG.x ?? 0;
+      sensors.gy = accG.y ?? 0;
+      sensors.gz = accG.z ?? 0;
+
+      sensors.rotAlpha = rot.alpha ?? 0;
+      sensors.rotBeta = rot.beta ?? 0;
+      sensors.rotGamma = rot.gamma ?? 0;
+
+      const totalG = Math.hypot(sensors.gx, sensors.gy, sensors.gz) / 9.81;
+      sensors.gForce = totalG || 1;
+
+      // Linear accel spike for Shake-to-Nitro
+      const linMag = Math.hypot(sensors.ax, sensors.ay, sensors.az);
+      if (cfg.shakeNitro && linMag > 16) {
+        sensors.shakeTimer = performance.now() + 650;
+      }
+    }
+
+    function startSensorListeners() {
+      window.addEventListener('deviceorientation', onOrientation, true);
+      window.addEventListener('devicemotion', onMotion, true);
+
+      // Show manual fallback slider if no sensor fires within 1.5s (desktop testing)
+      setTimeout(() => {
+        if (!sensors.hasOrientation && !sensors.hasMotion) {
+          fallbackSteer.classList.add('show');
+        }
+      }, 1500);
+    }
+
+    function computeSteeringAndPedals() {
+      if (!sensors.hasOrientation) {
+        inputState.steer = Number(fallbackSteer.value) || 0;
+        return { throttle: inputState.gasPressed ? 1 : 0, brake: inputState.brakePressed ? 1 : 0 };
+      }
+
+      const scrAngle = getScreenAngle();
+      let rawSteerDeg = 0;
+      let pitchDeg = 0;
+
+      if (cfg.mode === 'landscape') {
+        // Holding phone horizontally: beta controls wheel left/right tilt
+        const sign = (scrAngle === 270 || scrAngle === -90) ? -1 : 1;
+        rawSteerDeg = (sensors.beta - calibration.beta) * sign;
+        pitchDeg = sensors.gamma - calibration.gamma;
+      } else if (cfg.mode === 'portrait') {
+        rawSteerDeg = sensors.gamma - calibration.gamma;
+        pitchDeg = sensors.beta - calibration.beta;
+      } else {
+        // Upright 360° wheel mode using yaw (alpha)
+        rawSteerDeg = -shortestAngleDiff(sensors.alpha, calibration.alpha);
+        pitchDeg = sensors.beta - calibration.beta;
+      }
+
+      if (cfg.invert) rawSteerDeg = -rawSteerDeg;
+
+      // Apply deadzone
+      const absDeg = Math.abs(rawSteerDeg);
+      let adjustedDeg = 0;
+      if (absDeg > cfg.deadzoneDeg) {
+        adjustedDeg = Math.sign(rawSteerDeg) * (absDeg - cfg.deadzoneDeg);
+      }
+
+      // Normalize (40° full lock scaled by sensitivity)
+      const norm = (adjustedDeg / 40) * cfg.sensitivity;
+      inputState.steer = Math.max(-1, Math.min(1, norm));
+
+      // Touch + optional Motion Pitch pedals
+      let throttle = inputState.gasPressed ? 1 : 0;
+      let brake = inputState.brakePressed ? 1 : 0;
+
+      if (cfg.motionPedals) {
+        if (pitchDeg < -8) throttle = Math.max(throttle, Math.min(1, (-pitchDeg - 8) / 22));
+        if (pitchDeg > 8) brake = Math.max(brake, Math.min(1, (pitchDeg - 8) / 22));
+      }
+
+      return { throttle, brake };
+    }
+
+    // =========================================================
+    // 3. MULTI-TOUCH PEDALS & BUTTONS
+    // =========================================================
+    function bindHoldControl(el, key) {
+      const down = (e) => {
+        e.preventDefault();
+        el.classList.add('pressed');
+        inputState[key] = true;
+      };
+      const up = (e) => {
+        e.preventDefault();
+        el.classList.remove('pressed');
+        inputState[key] = false;
+      };
+      el.addEventListener('pointerdown', down);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+      el.addEventListener('pointerleave', up);
+    }
+
+    bindHoldControl(document.getElementById('gasPedal'), 'gasPressed');
+    bindHoldControl(document.getElementById('brakePedal'), 'brakePressed');
+    bindHoldControl(document.getElementById('nitroBtn'), 'nitroPressed');
+    bindHoldControl(document.getElementById('driftBtn'), 'driftPressed');
+    bindHoldControl(document.getElementById('hornBtn'), 'hornPressed');
+
+    document.getElementById('calibrateBtn').addEventListener('click', calibrateCenter);
+
+    const motionPedalsBtn = document.getElementById('motionPedalsBtn');
+    motionPedalsBtn.addEventListener('click', () => {
+      cfg.motionPedals = !cfg.motionPedals;
+      motionPedalsBtn.textContent = `Motion Gas: ${cfg.motionPedals ? 'ON' : 'OFF'}`;
+      motionPedalsBtn.classList.toggle('active', cfg.motionPedals);
+      calibrateCenter();
+    });
+
+    // Settings Modal
+    const settingsModal = document.getElementById('settingsModal');
+    const sensRange = document.getElementById('sensRange');
+    const deadRange = document.getElementById('deadRange');
+    const sensVal = document.getElementById('sensVal');
+    const deadVal = document.getElementById('deadVal');
+    const invertChk = document.getElementById('invertChk');
+    const shakeChk = document.getElementById('shakeChk');
+
+    document.getElementById('settingsBtn').addEventListener('click', () => {
+      modeSelect2.value = cfg.mode;
+      settingsModal.classList.add('show');
+    });
+    document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+      settingsModal.classList.remove('show');
+    });
+    modeSelect2.addEventListener('change', () => {
+      cfg.mode = modeSelect2.value;
+      calibrateCenter();
+    });
+    sensRange.addEventListener('input', () => {
+      cfg.sensitivity = Number(sensRange.value);
+      sensVal.textContent = cfg.sensitivity.toFixed(1);
+    });
+    deadRange.addEventListener('input', () => {
+      cfg.deadzoneDeg = Number(deadRange.value);
+      deadVal.textContent = cfg.deadzoneDeg;
+    });
+    invertChk.addEventListener('change', () => { cfg.invert = invertChk.checked; });
+    shakeChk.addEventListener('change', () => { cfg.shakeNitro = shakeChk.checked; });
+
+    // =========================================================
+    // 4. PEERJS + BROADCASTCHANNEL CONNECTION
+    // =========================================================
+    let peer = null;
+    let conn = null;
+    let bc = null;
+    let sendLoopId = null;
+
+    function handleGameFeedback(msg) {
+      if (!msg || msg.t !== 'telemetry') return;
+      hudSpeed.textContent = msg.speed ?? 0;
+      if (msg.crash) {
+        if (navigator.vibrate) navigator.vibrate([120, 40, 120]);
+        controllerUI.classList.add('crash-flash');
+        setTimeout(() => controllerUI.classList.remove('crash-flash'), 220);
+      }
+    }
+
+    function setConnStatus(ok, text) {
+      connPill.classList.toggle('ok', ok);
+      connLabel.textContent = text;
+    }
+
+    function connectToGame(code) {
+      cfg.mode = modeSelect.value;
+      modeSelect2.value = cfg.mode;
+
+      if (peer) { try { peer.destroy(); } catch (_) {} }
+      if (bc) { try { bc.close(); } catch (_) {} }
+
+      // Same-browser tab channel
+      if ('BroadcastChannel' in window) {
+        bc = new BroadcastChannel('carctrl-' + code);
+        bc.postMessage({ t: 'hello' });
+        bc.onmessage = (ev) => {
+          if (ev.data && ev.data.t === 'welcome') setConnStatus(true, 'Local Tab');
+          handleGameFeedback(ev.data);
+        };
+      }
+
+      // Cross-device WebRTC PeerJS
+      if (typeof Peer !== 'undefined') {
+        peer = new Peer({ debug: 1 });
+        peer.on('open', () => {
+          conn = peer.connect('carctrl-' + code, { reliable: false });
+          conn.on('open', () => {
+            setConnStatus(true, `Linked (${code})`);
+          });
+          conn.on('data', handleGameFeedback);
+          conn.on('close', () => setConnStatus(false, 'Disconnected'));
+          conn.on('error', () => setConnStatus(false, 'Link Error'));
+        });
+        peer.on('error', () => {
+          setConnStatus(false, 'WebRTC Error');
+        });
+      }
+
+      setupScreen.classList.add('hidden');
+      startTransmitLoop();
+    }
+
+    function startTransmitLoop() {
+      if (sendLoopId) clearInterval(sendLoopId);
+      sendLoopId = setInterval(() => {
+        const now = performance.now();
+        const { throttle, brake } = computeSteeringAndPedals();
+        const nitroActive = inputState.nitroPressed || (now < sensors.shakeTimer);
+
+        // Rotate on-screen steering wheel & update telemetry
+        wheelSvg.style.transform = `rotate(${inputState.steer * 105}deg)`;
+        telOrient.textContent = `α:${sensors.alpha.toFixed(0)} β:${sensors.beta.toFixed(0)} γ:${sensors.gamma.toFixed(0)}`;
+        telAccel.textContent = `x:${sensors.ax.toFixed(1)} y:${sensors.ay.toFixed(1)} z:${sensors.az.toFixed(1)}`;
+        const rotMag = Math.hypot(sensors.rotAlpha, sensors.rotBeta, sensors.rotGamma);
+        telGyro.textContent = `${rotMag.toFixed(0)}°/s`;
+        telSteer.textContent = `${inputState.steer.toFixed(2)} | ${sensors.gForce.toFixed(2)}g`;
+
+        const payload = {
+          t: 'ctrl',
+          steer: Number(inputState.steer.toFixed(3)),
+          throttle: Number(throttle.toFixed(2)),
+          brake: Number(brake.toFixed(2)),
+          nitro: nitroActive,
+          handbrake: inputState.driftPressed,
+          horn: inputState.hornPressed,
+          motion: {
+            alpha: sensors.alpha,
+            beta: sensors.beta,
+            gamma: sensors.gamma,
+            gForce: sensors.gForce,
+            rotRate: rotMag
+          }
+        };
+
+        if (conn && conn.open) {
+          try { conn.send(payload); } catch (_) {}
+        }
+        if (bc) {
+          try { bc.postMessage(payload); } catch (_) {}
+        }
+      }, 20); // 50Hz real-time streaming
+    }
+
+    // IMPORTANT: iOS Safari requires DeviceMotion/Orientation requestPermission()
+    // to be invoked synchronously inside the click handler before any awaits.
+    connectBtn.addEventListener('click', () => {
+      const code = codeInput.value.replace(/\D/g, '').trim();
+      if (code.length !== 6) {
+        setupStatus.textContent = 'Please enter the 6-digit code from car-game.html';
+        return;
+      }
+      setupStatus.textContent = 'Requesting motion sensors & connecting...';
+
+      const permPromises = [];
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        permPromises.push(DeviceOrientationEvent.requestPermission().catch(() => 'denied'));
+      }
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        permPromises.push(DeviceMotionEvent.requestPermission().catch(() => 'denied'));
+      }
+
+      Promise.all(permPromises).then(() => {
+        startSensorListeners();
+        connectToGame(code);
+      });
+    });
+  </script>
+</body>
+</html>
