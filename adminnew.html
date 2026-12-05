@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#10b981">
+    <title>Blockify • Master Admin Portal</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', '"SF Pro Text"', '"Segoe UI"', 'Roboto', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; letter-spacing: -0.012em; }
+        .card-press { transition: transform 0.14s ease, opacity 0.14s ease; }
+        .card-press:active { transform: scale(0.98); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-[#F7F7F8] dark:bg-[#09090B] text-zinc-900 dark:text-white min-h-screen">
+
+    <!-- ================= ADMIN LOGIN ================= -->
+    <div id="admin-login-view" class="min-h-screen flex flex-col">
+        <div class="bg-[#10b981] dark:bg-[#065f46] text-white px-6 pt-12 pb-16 relative overflow-hidden">
+            <svg class="absolute -right-8 -top-6 w-48 h-48 opacity-[0.12] pointer-events-none rotate-12" viewBox="0 0 100 100" fill="none">
+                <g stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+                    <path d="M50 7 L69 18 L69 40 L50 51 L31 40 L31 18 Z"/><path d="M50 29 L31 18 M50 29 L69 18 M50 29 L50 51"/>
+                    <path d="M30 42 L49 53 L49 75 L30 86 L11 75 L11 53 Z"/><path d="M30 64 L11 53 M30 64 L49 53 M30 64 L30 86"/>
+                    <path d="M70 42 L89 53 L89 75 L70 86 L51 75 L51 53 Z"/><path d="M70 64 L51 53 M70 64 L89 53 M70 64 L70 86"/>
+                </g>
+            </svg>
+            <div class="max-w-md mx-auto relative z-10">
+                <div class="flex items-center gap-2 mb-6">
+                    <svg class="h-7 w-auto" viewBox="0 0 100 100" fill="none">
+                        <g stroke="#ffffff" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
+                            <path d="M50 7 L69 18 L69 40 L50 51 L31 40 L31 18 Z"/><path d="M50 29 L31 18 M50 29 L69 18 M50 29 L50 51"/>
+                            <path d="M30 42 L49 53 L49 75 L30 86 L11 75 L11 53 Z"/><path d="M30 64 L11 53 M30 64 L49 53 M30 64 L30 86"/>
+                            <path d="M70 42 L89 53 L89 75 L70 86 L51 75 L51 53 Z"/><path d="M70 64 L51 53 M70 64 L89 53 M70 64 L70 86"/>
+                        </g>
+                    </svg>
+                    <span class="text-[21px] font-semibold tracking-tight">blockify</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full ml-1">Admin</span>
+                </div>
+                <h1 class="text-[28px] font-black tracking-tight leading-tight">Control Portal</h1>
+                <p class="text-[13.5px] text-emerald-50/90 mt-1">Manage users, blocks, plans, ambassadors, payouts, and promos.</p>
+            </div>
+        </div>
+
+        <div class="flex-1 bg-white dark:bg-[#09090B] rounded-t-[30px] -mt-7 px-6 pt-8 pb-10 relative z-10">
+            <div class="max-w-md mx-auto">
+                <div id="admin-login-err" class="hidden mb-4 bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold px-4 py-3 rounded-2xl leading-relaxed break-words"></div>
+                <form id="admin-login-form" class="space-y-3.5">
+                    <div>
+                        <label class="block text-[11.5px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5 ml-1">Admin Email or Username</label>
+                        <input type="text" id="admin-login-email" required placeholder="Admin email" class="w-full h-[50px] bg-zinc-100 dark:bg-[#141416] border border-black/[0.06] dark:border-white/[0.08] focus:border-emerald-500 rounded-2xl px-4 text-[14.5px] font-semibold outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11.5px] font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5 ml-1">Password</label>
+                        <input type="password" id="admin-login-pass" required placeholder="Password" class="w-full h-[50px] bg-zinc-100 dark:bg-[#141416] border border-black/[0.06] dark:border-white/[0.08] focus:border-emerald-500 rounded-2xl px-4 text-[14.5px] font-semibold outline-none">
+                    </div>
+                    <div class="pt-2">
+                        <button id="admin-login-btn" type="submit" class="w-full h-[52px] bg-zinc-900 dark:bg-white text-white dark:text-black font-bold text-[15px] rounded-full card-press">
+                            Sign In to Admin
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MAIN ADMIN PORTAL ================= -->
+    <div id="admin-app-view" class="hidden min-h-screen flex-col pb-12">
+        <header class="sticky top-0 z-30 bg-[#10b981] dark:bg-[#065f46] text-white px-4 py-3 shadow-sm">
+            <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <svg class="h-6 w-auto shrink-0" viewBox="0 0 100 100" fill="none">
+                        <g stroke="#ffffff" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
+                            <path d="M50 7 L69 18 L69 40 L50 51 L31 40 L31 18 Z"/><path d="M50 29 L31 18 M50 29 L69 18 M50 29 L50 51"/>
+                            <path d="M30 42 L49 53 L49 75 L30 86 L11 75 L11 53 Z"/><path d="M30 64 L11 53 M30 64 L49 53 M30 64 L30 86"/>
+                            <path d="M70 42 L89 53 L89 75 L70 86 L51 75 L51 53 Z"/><path d="M70 64 L51 53 M70 64 L89 53 M70 64 L70 86"/>
+                        </g>
+                    </svg>
+                    <div class="min-w-0">
+                        <h1 class="text-[16px] font-bold leading-tight truncate">Blockify Admin</h1>
+                        <span id="admin-user-label" class="text-[11px] text-emerald-100 block truncate">Master Control</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="refreshAllAdminData()" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-[11.5px] font-semibold flex items-center gap-1.5 card-press">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span class="hidden sm:inline">Refresh</span>
+                    </button>
+                    <button onclick="toggleTheme()" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center card-press" title="Theme">
+                        <i id="admin-theme-icon" data-lucide="moon" class="w-4 h-4"></i>
+                    </button>
+                    <button onclick="logoutAdmin()" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-[11.5px] font-semibold card-press">
+                        Sign Out
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <div class="max-w-6xl mx-auto mt-3 flex gap-1.5 overflow-x-auto no-scrollbar">
+                <button onclick="switchAdminTab('overview')" id="tab-btn-overview" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-bold bg-white text-emerald-700 whitespace-nowrap">Overview</button>
+                <button onclick="switchAdminTab('directory')" id="tab-btn-directory" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-white/15 text-white whitespace-nowrap">Directory</button>
+                <button onclick="switchAdminTab('ambassadors')" id="tab-btn-ambassadors" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-white/15 text-white whitespace-nowrap">Ambassadors &amp; Payouts</button>
+                <button onclick="switchAdminTab('promos')" id="tab-btn-promos" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-white/15 text-white whitespace-nowrap">Promo Codes</button>
+                <button onclick="switchAdminTab('system')" id="tab-btn-system" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-white/15 text-white whitespace-nowrap">Notices &amp; System</button>
+            </div>
+        </header>
+
+        <main class="max-w-6xl mx-auto w-full px-4 pt-5 space-y-5">
+
+            <!-- Visible Diagnostic / Permission Alert Banner -->
+            <div id="admin-status-banner" class="hidden rounded-2xl p-4 bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold">Firebase Sync Warning</span>
+                    <button onclick="document.getElementById('admin-status-banner').classList.add('hidden')" class="text-[11px] font-bold underline">Dismiss</button>
+                </div>
+                <div id="admin-status-details" class="font-mono text-[11px] break-words"></div>
+            </div>
+
+            <!-- ================= TAB 1: OVERVIEW ================= -->
+            <section id="tab-panel-overview" class="admin-tab-panel space-y-5">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-4">
+                        <span class="text-[11px] font-semibold text-zinc-500 block mb-1">Total Users</span>
+                        <p id="kpi-total-users" class="text-[24px] font-bold">0</p>
+                    </div>
+                    <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-4">
+                        <span class="text-[11px] font-semibold text-zinc-500 block mb-1">Total Revenue</span>
+                        <p id="kpi-total-rev" class="text-[24px] font-bold text-emerald-600 dark:text-emerald-400">Rs. 0</p>
+                    </div>
+                    <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-4">
+                        <span class="text-[11px] font-semibold text-zinc-500 block mb-1">Ambassadors</span>
+                        <p id="kpi-total-ambs" class="text-[24px] font-bold">0</p>
+                    </div>
+                    <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-4">
+                        <span class="text-[11px] font-semibold text-zinc-500 block mb-1">Pending Payouts (Month)</span>
+                        <p id="kpi-pending-payouts" class="text-[24px] font-bold text-amber-600 dark:text-amber-400">Rs. 0</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-5 space-y-3">
+                        <h3 class="text-[14px] font-bold">Quick Actions</h3>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button onclick="switchAdminTab('directory'); openCreateUserModal();" class="p-3 rounded-xl bg-zinc-100 dark:bg-white/[0.06] text-left text-xs font-bold card-press">+ Create Student</button>
+                            <button onclick="switchAdminTab('ambassadors');" class="p-3 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-left text-xs font-bold card-press">+ Add Ambassador</button>
+                            <button onclick="switchAdminTab('promos');" class="p-3 rounded-xl bg-zinc-100 dark:bg-white/[0.06] text-left text-xs font-bold card-press">+ Promo Code</button>
+                            <button onclick="switchAdminTab('system');" class="p-3 rounded-xl bg-zinc-100 dark:bg-white/[0.06] text-left text-xs font-bold card-press">Send Notice</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-5 space-y-2.5">
+                        <h3 class="text-[14px] font-bold">Plan Distribution</h3>
+                        <div id="overview-tier-breakdown" class="space-y-2 text-xs text-zinc-600 dark:text-zinc-300"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 2: DIRECTORY ================= -->
+            <section id="tab-panel-directory" class="admin-tab-panel hidden space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-1 min-w-[220px] gap-2">
+                        <div class="relative flex-1">
+                            <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="dir-search" oninput="renderDirectory()" placeholder="Search name, email, promo, block..." class="w-full bg-white dark:bg-[#141416] border border-black/[0.06] dark:border-white/[0.08] rounded-xl pl-10 pr-4 py-2.5 text-xs font-semibold outline-none">
+                        </div>
+                        <select id="dir-role-filter" onchange="renderDirectory()" class="bg-white dark:bg-[#141416] border border-black/[0.06] dark:border-white/[0.08] rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                            <option value="all">All Roles</option>
+                            <option value="student">Students</option>
+                            <option value="ambassador">Ambassadors</option>
+                            <option value="master">Admins</option>
+                        </select>
+                    </div>
+                    <button onclick="openCreateUserModal()" class="px-4 py-2.5 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-black text-xs font-bold card-press shrink-0">
+                        + New User
+                    </button>
+                </div>
+
+                <div id="dir-count-label" class="text-[11px] font-semibold text-zinc-500 px-1">0 users</div>
+                <div id="dir-list" class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl divide-y divide-black/[0.05] dark:divide-white/[0.06] overflow-hidden"></div>
+            </section>
+
+            <!-- ================= TAB 3: AMBASSADORS & PAYOUTS ================= -->
+            <section id="tab-panel-ambassadors" class="admin-tab-panel hidden space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-[17px] font-bold">Ambassadors &amp; Monthly Shares</h2>
+                        <p class="text-[11.5px] text-zinc-500">Create accounts in one click, inspect block sales, and mark monthly shares delivered.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="month" id="amb-month-picker" onchange="syncAndRenderAmbassadors()" class="bg-white dark:bg-[#141416] border border-black/[0.06] dark:border-white/[0.08] rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                        <button onclick="syncAndRenderAmbassadors()" class="px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-black text-xs font-bold card-press">Sync Sales</button>
+                    </div>
+                </div>
+
+                <!-- One-Click Create Ambassador -->
+                <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-5 space-y-4">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <h3 class="text-[14px] font-bold">One-Click Ambassador Creator</h3>
+                        <span class="text-[11px] text-zinc-400">Your admin session stays logged in</span>
+                    </div>
+
+                    <form id="create-amb-form" onsubmit="createAmbassadorOneClick(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+                        <div>
+                            <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Full Name *</label>
+                            <input type="text" id="new-amb-name" required placeholder="e.g. Hamza" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                        </div>
+                        <div>
+                            <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Promo Code *</label>
+                            <input type="text" id="new-amb-promo" required placeholder="e.g. HAMZA20" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase outline-none">
+                        </div>
+                        <div>
+                            <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Email (Auto if blank)</label>
+                            <input type="email" id="new-amb-email" placeholder="Auto-generated" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                        </div>
+                        <div>
+                            <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Password (Auto if blank)</label>
+                            <input type="text" id="new-amb-pass" placeholder="Auto-generated" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-semibold outline-none">
+                        </div>
+                        <div>
+                            <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Share Rate</label>
+                            <div class="flex gap-1.5">
+                                <select id="new-amb-mode" class="bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-2 py-2 text-xs font-semibold outline-none">
+                                    <option value="percent">% Sale</option>
+                                    <option value="fixed">Rs/Blk</option>
+                                </select>
+                                <input type="number" id="new-amb-rate" value="20" min="1" class="w-16 bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-2 py-2 text-xs font-bold outline-none">
+                            </div>
+                        </div>
+                        <button id="btn-create-amb" type="submit" class="h-[36px] bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold px-4 card-press">
+                            Create Account
+                        </button>
+                    </form>
+
+                    <!-- Shareable Credentials Box -->
+                    <div id="amb-creds-box" class="hidden p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-3">
+                        <div class="text-xs space-y-1">
+                            <p class="font-bold text-emerald-700 dark:text-emerald-300">Ambassador Created — Share these credentials:</p>
+                            <p id="amb-creds-preview" class="font-mono text-zinc-800 dark:text-zinc-100 select-all"></p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="copyAmbCreds()" class="px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-black text-xs font-bold card-press">Copy Details</button>
+                            <a id="amb-wa-btn" href="#" target="_blank" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold card-press">WhatsApp</a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ambassadors List -->
+                <div id="admin-amb-list" class="space-y-3"></div>
+            </section>
+
+            <!-- ================= TAB 4: PROMO CODES ================= -->
+            <section id="tab-panel-promos" class="admin-tab-panel hidden space-y-5">
+                <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-5">
+                    <h3 class="text-[14px] font-bold mb-3">Add Promo Code</h3>
+                    <form id="create-promo-form" onsubmit="createPromoCode(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+                        <div>
+                            <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Code *</label>
+                            <input type="text" id="promo-code-inp" required placeholder="e.g. AIMC40" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase outline-none">
+                        </div>
+                        <div>
+                            <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Discount %</label>
+                            <input type="number" id="promo-disc-inp" value="10" min="0" max="100" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                        </div>
+                        <div>
+                            <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Ambassador Name (Optional)</label>
+                            <input type="text" id="promo-amb-inp" placeholder="Optional" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                        </div>
+                        <button type="submit" class="h-[36px] bg-zinc-900 dark:bg-white text-white dark:text-black rounded-xl text-xs font-bold px-4 card-press">Add Promo</button>
+                    </form>
+                </div>
+
+                <div id="admin-promo-list" class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl divide-y divide-black/[0.05] dark:divide-white/[0.06] overflow-hidden"></div>
+            </section>
+
+            <!-- ================= TAB 5: NOTICES & SYSTEM ================= -->
+            <section id="tab-panel-system" class="admin-tab-panel hidden space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-5 space-y-3">
+                        <h3 class="text-[14px] font-bold">Send Global Notification</h3>
+                        <form onsubmit="sendGlobalNotice(event)" class="space-y-2.5">
+                            <input type="text" id="global-notif-title" required placeholder="Title" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                            <textarea id="global-notif-msg" required rows="3" placeholder="Message to all students..." class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-medium outline-none resize-none"></textarea>
+                            <div class="flex gap-2">
+                                <select id="global-notif-type" class="bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                                    <option value="info">Standard</option>
+                                    <option value="urgent">Urgent</option>
+                                </select>
+                                <button type="submit" class="flex-1 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold card-press">Broadcast Now</button>
+                            </div>
+                        </form>
+                        <div id="global-notifs-list" class="pt-3 border-t border-black/[0.05] dark:border-white/[0.06] space-y-2 max-h-60 overflow-y-auto no-scrollbar"></div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-5 space-y-3">
+                            <h3 class="text-[14px] font-bold">BlockifAI API Key</h3>
+                            <p class="text-[11px] text-zinc-500">Stored in <code class="font-mono">system_config/ai</code> for BlockifAI chat, Clozify, and Infinity Mode.</p>
+                            <input type="password" id="sys-ai-key" placeholder="Enter Groq API Key (gsk_...)" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2.5 text-xs font-mono outline-none">
+                            <button onclick="saveSystemAiKey()" class="w-full py-2.5 bg-zinc-900 dark:bg-white text-white dark:text-black rounded-xl text-xs font-bold card-press">Save API Key</button>
+                        </div>
+
+                        <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-5 space-y-1.5 text-xs">
+                            <h3 class="text-[14px] font-bold">Signed-In Admin Diagnostics</h3>
+                            <p class="text-zinc-500">Email: <span id="diag-email" class="font-mono font-semibold text-zinc-900 dark:text-white"></span></p>
+                            <p class="text-zinc-500 break-all">UID: <span id="diag-uid" class="font-mono font-semibold text-zinc-900 dark:text-white"></span></p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ================= MODAL: CREATE / EDIT USER ================= -->
+    <div id="user-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="w-full max-w-lg bg-white dark:bg-[#141416] border border-black/[0.08] dark:border-white/10 rounded-2xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="p-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+                <h3 id="user-modal-title" class="text-sm font-bold">Create Student</h3>
+                <button onclick="closeUserModal()" class="text-xs font-bold text-zinc-400 hover:text-zinc-900 dark:hover:text-white px-2 py-1">Close</button>
+            </div>
+            <form id="user-modal-form" onsubmit="saveUserModal(event)" class="p-4 overflow-y-auto no-scrollbar space-y-3.5">
+                <input type="hidden" id="um-uid">
+                <div>
+                    <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Full Name *</label>
+                    <input type="text" id="um-name" required class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Email *</label>
+                        <input type="email" id="um-email" required class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                    </div>
+                    <div id="um-pass-wrap">
+                        <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Password *</label>
+                        <input type="text" id="um-pass" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Role</label>
+                        <select id="um-role" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                            <option value="student">student</option>
+                            <option value="ambassador">ambassador</option>
+                            <option value="master">master</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Subscription Plan</label>
+                        <select id="um-tier" onchange="toggleTrialOptionsUI()" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                            <option value="ultimate">Ultimate (Rs. 1,500)</option>
+                            <option value="plus">Plus (Rs. 1,200)</option>
+                            <option value="starter">Starter (Rs. 1,000)</option>
+                            <option value="free_trial">24h Free Trial</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="um-trial-box" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                        <span class="font-bold text-amber-700 dark:text-amber-300 block">24-Hour Free Trial</span>
+                        <span id="um-trial-status-text" class="text-[11px] text-zinc-600 dark:text-zinc-300">Starts fresh 24h timer on save</span>
+                    </div>
+                    <label class="flex items-center gap-1.5 font-semibold text-[11px] cursor-pointer shrink-0">
+                        <input type="checkbox" id="um-reset-trial" checked class="accent-emerald-600">
+                        <span>Give Fresh 24h</span>
+                    </label>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Promo Used</label>
+                        <input type="text" id="um-promo" placeholder="e.g. ALI20" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase outline-none">
+                    </div>
+                    <div>
+                        <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Amount Paid (Rs.)</label>
+                        <input type="number" id="um-amount" value="1500" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-[10.5px] font-semibold text-zinc-500">Active Blocks (Add or Remove Any)</label>
+                        <div class="flex gap-2 text-[10.5px] font-bold">
+                            <button type="button" onclick="selectAllModalBlocks(true)" class="text-emerald-600 dark:text-emerald-400">Select All</button>
+                            <button type="button" onclick="selectAllModalBlocks(false)" class="text-rose-500">Clear All</button>
+                        </div>
+                    </div>
+                    <div id="um-blocks-grid" class="space-y-2.5 text-[11px] bg-zinc-50 dark:bg-[#1a1a1e] p-3 rounded-xl border border-black/[0.05] dark:border-white/[0.06]"></div>
+                </div>
+
+                <div id="um-custom-blocks-wrap" class="hidden">
+                    <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Custom / Legacy Block Tags</label>
+                    <div id="um-custom-blocks-grid" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+                </div>
+
+                <div class="flex gap-2 pt-1">
+                    <button id="um-reset-pw-btn" type="button" onclick="sendResetPasswordFromModal()" class="hidden px-3.5 py-3 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 rounded-xl text-xs font-semibold card-press shrink-0">Reset PW</button>
+                    <button id="um-submit-btn" type="submit" class="flex-1 py-3 bg-emerald-600 text-white rounded-xl text-xs font-bold card-press">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: AMBASSADOR PAYOUT HISTORY ================= -->
+    <div id="amb-history-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="w-full max-w-lg bg-white dark:bg-[#141416] border border-black/[0.08] dark:border-white/10 rounded-2xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="p-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+                <div>
+                    <h3 id="amb-hist-title" class="text-sm font-bold">Share History</h3>
+                    <p id="amb-hist-sub" class="text-[11px] text-zinc-500"></p>
+                </div>
+                <button onclick="document.getElementById('amb-history-modal').classList.add('hidden')" class="text-xs font-bold text-zinc-400 hover:text-zinc-900 dark:hover:text-white px-2 py-1">Close</button>
+            </div>
+            <div id="amb-hist-body" class="p-4 overflow-y-auto no-scrollbar space-y-2.5"></div>
+        </div>
+    </div>
+
+    <script>
+        // Put your exact admin Gmail(s) here (lowercase)
+        const ADMIN_EMAIL_ALLOWLIST = ['your_admin_email@gmail.com'];
+
+        firebase.initializeApp({
+            apiKey: "AIzaSyC5NkowybsLrQnTyuFrm2VTTHE2R2yNddA",
+            authDomain: "modqbank.firebaseapp.com",
+            projectId: "modqbank",
+            storageBucket: "modqbank.firebasestorage.app",
+            messagingSenderId: "44011667684",
+            appId: "1:44011667684:web:89421cc40c8bb37e806cf1"
+        });
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        const BLOCK_GROUPS = [
+            {
+                title: 'Master / Full Year Bundles',
+                items: [
+                    { id: 'ALL', label: 'ALL (Full App)' },
+                    { id: '1st_ALL', label: '1st Year ALL' },
+                    { id: '2nd_ALL', label: '2nd Year ALL' },
+                    { id: '3rd_ALL', label: '3rd Year ALL' },
+                    { id: '4th_ALL', label: '4th Year ALL' },
+                    { id: '5th_ALL', label: '5th Year ALL' }
+                ]
+            },
+            {
+                title: '1st Year MBBS',
+                items: [{ id: '1st_I', label: 'Block I' }, { id: '1st_II', label: 'Block II' }, { id: '1st_III', label: 'Block III' }]
+            },
+            {
+                title: '2nd Year MBBS',
+                items: [{ id: '2nd_IV', label: 'Block IV' }, { id: '2nd_V', label: 'Block V' }, { id: '2nd_VI', label: 'Block VI' }]
+            },
+            {
+                title: '3rd Year MBBS',
+                items: [{ id: '3rd_VII', label: 'Block VII' }, { id: '3rd_VIII', label: 'Block VIII' }, { id: '3rd_IX', label: 'Block IX' }]
+            },
+            {
+                title: '4th & 5th Year MBBS',
+                items: [
+                    { id: '4th_X', label: 'Block X' }, { id: '4th_XI', label: 'Block XI' }, { id: '4th_XII', label: 'Block XII' },
+                    { id: '5th_XIII', label: 'Block XIII' }, { id: '5th_XIV', label: 'Block XIV' }, { id: '5th_XV', label: 'Block XV' }
+                ]
+            }
+        ];
+
+        const KNOWN_BLOCK_IDS = new Set(BLOCK_GROUPS.flatMap(g => g.items.map(i => i.id)));
+        const ROMAN_TO_STANDARD_ID = {
+            'I': '1st_I', '1': '1st_I', 'II': '1st_II', '2': '1st_II', 'III': '1st_III', '3': '1st_III',
+            'IV': '2nd_IV', '4': '2nd_IV', 'V': '2nd_V', '5': '2nd_V', 'VI': '2nd_VI', '6': '2nd_VI',
+            'VII': '3rd_VII', '7': '3rd_VII', 'VIII': '3rd_VIII', '8': '3rd_VIII', 'IX': '3rd_IX', '9': '3rd_IX',
+            'X': '4th_X', '10': '4th_X', 'XI': '4th_XI', '11': '4th_XI', 'XII': '4th_XII', '12': '4th_XII',
+            'XIII': '5th_XIII', '13': '5th_XIII', 'XIV': '5th_XIV', '14': '5th_XIV', 'XV': '5th_XV', '15': '5th_XV'
+        };
+
+        function toArraySafe(val) {
+            if (Array.isArray(val)) return val.map(v => String(v || '').trim()).filter(Boolean);
+            if (typeof val === 'string') return val.split(',').map(v => v.trim()).filter(Boolean);
+            if (val && typeof val === 'object') return Object.values(val).map(v => String(v || '').trim()).filter(Boolean);
+            return [];
+        }
+
+        function normalizeToStandardBlockId(raw) {
+            const s = String(raw || '').trim();
+            if (!s) return '';
+            if (KNOWN_BLOCK_IDS.has(s)) return s;
+            const upper = s.toUpperCase();
+            if (upper === 'ALL') return 'ALL';
+            const yrAll = upper.match(/^([1-5](?:ST|ND|RD|TH))_ALL$/i);
+            if (yrAll) return yrAll[1].toLowerCase() + '_ALL';
+            const m = upper.match(/(?:^|[^A-Z0-9])(XIII|XIV|XV|VIII|XII|III|VII|XI|IV|IX|VI|II|V|X|I|1[0-5]|[1-9])$/i);
+            if (m && ROMAN_TO_STANDARD_ID[m[1].toUpperCase()]) return ROMAN_TO_STANDARD_ID[m[1].toUpperCase()];
+            return s;
+        }
+
+        let allUsers = [];
+        let allPromos = [];
+        let allAmbassadors = [];
+        let allManualSales = [];
+        let allPayoutsMap = {};
+        let lastAmbCredsMessage = '';
+
+        function escHtml(s) {
+            return String(s || '').replace(/[&<>'"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[c]));
+        }
+
+        function getSecondaryAuth() {
+            const name = 'AdminProvisioner';
+            const existing = firebase.apps.find(a => a.name === name);
+            return (existing || firebase.initializeApp(firebase.app().options, name)).auth();
+        }
+
+        function getAmbassadorPortalUrl() {
+            try { return new URL('ambassador.html', window.location.href).href; }
+            catch (e) { return 'ambassador.html'; }
+        }
+
+        function normalizeMonthKey(ts) {
+            let d = new Date();
+            if (ts && typeof ts.toMillis === 'function') d = new Date(ts.toMillis());
+            else if (typeof ts === 'number' || typeof ts === 'string') {
+                const p = new Date(ts);
+                if (!isNaN(p.getTime())) d = p;
+            }
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function formatMonthLabel(key) {
+            if (!key || !key.includes('-')) return key || 'Month';
+            const [y, m] = key.split('-').map(Number);
+            return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        }
+
+        function prettifyBlock(raw) {
+            const s = String(raw || '').trim().toUpperCase();
+            if (s === 'ALL') return 'Full Access';
+            const m = s.match(/(XIII|XIV|XV|VIII|XII|III|VII|XI|IV|IX|VI|II|V|X|I|1[0-5]|[1-9])$/i);
+            if (!m) return raw || 'Block';
+            const map = { '1':'I','2':'II','3':'III','4':'IV','5':'V','6':'VI','7':'VII','8':'VIII','9':'IX','10':'X','11':'XI','12':'XII','13':'XIII','14':'XIV','15':'XV' };
+            return `Block ${map[m[1]] || m[1].toUpperCase()}`;
+        }
+
+        function showAppBannerErrors(errors) {
+            const banner = document.getElementById('admin-status-banner');
+            const details = document.getElementById('admin-status-details');
+            if (!banner || !details) return;
+            if (!errors || errors.length === 0) {
+                banner.classList.add('hidden');
+                return;
+            }
+            const cur = auth.currentUser;
+            details.innerHTML = `<div class="mb-1">Signed in as: <strong>${escHtml(cur?.email || '')}</strong> (UID: ${escHtml(cur?.uid || '')})</div>` +
+                errors.map(e => `<div>• ${escHtml(e)}</div>`).join('');
+            banner.classList.remove('hidden');
+        }
+
+        function initTheme() {
+            const saved = localStorage.getItem('app-theme') || 'light';
+            document.documentElement.className = saved;
+            const ic = document.getElementById('admin-theme-icon');
+            if (ic) ic.setAttribute('data-lucide', saved === 'dark' ? 'sun' : 'moon');
+        }
+
+        window.toggleTheme = function() {
+            const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+            document.documentElement.className = next;
+            localStorage.setItem('app-theme', next);
+            const ic = document.getElementById('admin-theme-icon');
+            if (ic) ic.setAttribute('data-lucide', next === 'dark' ? 'sun' : 'moon');
+            lucide.createIcons();
+        };
+
+        document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errEl = document.getElementById('admin-login-err');
+            const btn = document.getElementById('admin-login-btn');
+            errEl.classList.add('hidden');
+            btn.disabled = true;
+            btn.innerText = 'Signing in...';
+
+            let email = document.getElementById('admin-login-email').value.trim();
+            if (!email.includes('@')) email += '@mod.admin';
+            const pass = document.getElementById('admin-login-pass').value;
+
+            try {
+                await auth.signInWithEmailAndPassword(email, pass);
+            } catch (err) {
+                errEl.innerText = err.message || 'Sign in failed.';
+                errEl.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Sign In to Admin';
+            }
+        });
+
+        window.logoutAdmin = async function() { await auth.signOut(); };
+
+        auth.onAuthStateChanged(async (user) => {
+            const loginV = document.getElementById('admin-login-view');
+            const appV = document.getElementById('admin-app-view');
+
+            if (!user) {
+                loginV.classList.remove('hidden');
+                appV.classList.add('hidden');
+                appV.classList.remove('flex');
+                lucide.createIcons();
+                return;
+            }
+
+            try {
+                const uRef = db.collection('users').doc(user.uid);
+                let uDoc = null;
+                try { uDoc = await uRef.get(); } catch (e) {}
+
+                const emailLower = String(user.email || '').trim().toLowerCase();
+                const isAllowlisted = ADMIN_EMAIL_ALLOWLIST.map(e => e.toLowerCase()).includes(emailLower);
+                const role = (uDoc && uDoc.exists) ? uDoc.data().role : null;
+
+                if (!isAllowlisted && role !== 'master' && role !== 'admin') {
+                    const errEl = document.getElementById('admin-login-err');
+                    errEl.innerText = `Access denied for ${user.email || user.uid} (UID: ${user.uid}, Firestore role: ${role || 'missing'}). Add this email to ADMIN_EMAIL_ALLOWLIST or set role: "master" in Firestore.`;
+                    errEl.classList.remove('hidden');
+                    await auth.signOut();
+                    return;
+                }
+
+                if (isAllowlisted && (!uDoc || !uDoc.exists || role !== 'master')) {
+                    try {
+                        await uRef.set({
+                            fullName: (uDoc && uDoc.exists && uDoc.data().fullName) || 'Master Admin',
+                            email: user.email,
+                            role: 'master',
+                            purchasedBlocks: ['ALL']
+                        }, { merge: true });
+                        uDoc = await uRef.get();
+                    } catch (e) {}
+                }
+
+                document.getElementById('admin-user-label').innerText = (uDoc && uDoc.exists && uDoc.data().fullName) || user.email;
+                document.getElementById('diag-email').innerText = user.email || '—';
+                document.getElementById('diag-uid').innerText = user.uid || '—';
+
+                loginV.classList.add('hidden');
+                appV.classList.remove('hidden');
+                appV.classList.add('flex');
+
+                const picker = document.getElementById('amb-month-picker');
+                if (picker && !picker.value) picker.value = normalizeMonthKey(Date.now());
+
+                await refreshAllAdminData();
+            } catch (err) {
+                const errEl = document.getElementById('admin-login-err');
+                errEl.innerText = 'Error: ' + err.message;
+                errEl.classList.remove('hidden');
+            }
+        });
+
+        window.switchAdminTab = function(tab) {
+            document.querySelectorAll('.admin-tab-panel').forEach(p => p.classList.add('hidden'));
+            const target = document.getElementById(`tab-panel-${tab}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.admin-tab-btn').forEach(b => {
+                b.className = 'admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-white/15 text-white whitespace-nowrap';
+            });
+            const activeBtn = document.getElementById(`tab-btn-${tab}`);
+            if (activeBtn) {
+                activeBtn.className = 'admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-bold bg-white text-emerald-700 whitespace-nowrap';
+            }
+
+            if (tab === 'ambassadors') syncAndRenderAmbassadors();
+            lucide.createIcons();
+        };
+
+        window.refreshAllAdminData = async function() {
+            const errors = [];
+            const safeRun = async (label, promise) => {
+                try { return await promise; }
+                catch (err) { errors.push(`${label}: ${err.code || ''} ${err.message}`); return null; }
+            };
+
+            const [uSnap, pSnap, aSnap, sSnap, paySnap, gSnap, aiDoc] = await Promise.all([
+                safeRun('users', db.collection('users').get()),
+                safeRun('promoCodes', db.collection('promoCodes').get()),
+                safeRun('ambassadors', db.collection('ambassadors').get()),
+                safeRun('ambassador_sales', db.collection('ambassador_sales').get()),
+                safeRun('ambassador_payouts', db.collection('ambassador_payouts').get()),
+                safeRun('global_notifications', db.collection('global_notifications').orderBy('createdAt', 'desc').limit(15).get()),
+                safeRun('system_config', db.collection('system_config').doc('ai').get())
+            ]);
+
+            if (uSnap) { allUsers = []; uSnap.forEach(d => allUsers.push({ uid: d.id, ...d.data() })); }
+            if (pSnap) { allPromos = []; pSnap.forEach(d => allPromos.push({ id: d.id, ...d.data() })); }
+            if (aSnap) { allAmbassadors = []; aSnap.forEach(d => allAmbassadors.push({ uid: d.id, ...d.data() })); }
+            if (sSnap) { allManualSales = []; sSnap.forEach(d => allManualSales.push({ id: d.id, ...d.data() })); }
+            if (paySnap) { allPayoutsMap = {}; paySnap.forEach(d => { allPayoutsMap[d.id] = { id: d.id, ...d.data() }; }); }
+
+            if (aiDoc && aiDoc.exists && aiDoc.data().gemini_key) {
+                document.getElementById('sys-ai-key').value = aiDoc.data().gemini_key;
+            }
+
+            try { renderOverview(); } catch (e) { errors.push('overview render: ' + e.message); }
+            try { renderDirectory(); } catch (e) { errors.push('directory render: ' + e.message); }
+            try { await syncAndRenderAmbassadors(); } catch (e) { errors.push('ambassadors render: ' + e.message); }
+            try { renderPromos(); } catch (e) { errors.push('promos render: ' + e.message); }
+            try { if (gSnap) renderGlobalNotifs(gSnap); } catch (e) { errors.push('notices render: ' + e.message); }
+
+            showAppBannerErrors(errors);
+            lucide.createIcons();
+        };
+
+        function renderOverview() {
+            const students = allUsers.filter(u => u.role !== 'master' && u.role !== 'admin' && u.role !== 'ambassador');
+            const totalRev = students.reduce((s, u) => s + (Number(u.amountPaid || u.amount || 0) || 0), 0);
+            const curMonth = normalizeMonthKey(Date.now());
+            let pendingMonth = 0;
+            Object.values(allPayoutsMap).forEach(p => {
+                if (p.monthKey === curMonth && p.status !== 'delivered') pendingMonth += Number(p.earnedAmount || 0);
+            });
+
+            document.getElementById('kpi-total-users').innerText = allUsers.length;
+            document.getElementById('kpi-total-rev').innerText = 'Rs. ' + Math.round(totalRev).toLocaleString();
+            document.getElementById('kpi-total-ambs').innerText = allAmbassadors.length;
+            document.getElementById('kpi-pending-payouts').innerText = 'Rs. ' + Math.round(pendingMonth).toLocaleString();
+
+            const tiers = { ultimate: 0, plus: 0, starter: 0, free_trial: 0 };
+            students.forEach(u => {
+                const t = String(u.subscriptionTier || 'ultimate').toLowerCase();
+                if (t === 'free_trial' || t === 'trial') tiers.free_trial++;
+                else if (t === 'plus') tiers.plus++;
+                else if (t === 'starter') tiers.starter++;
+                else tiers.ultimate++;
+            });
+
+            document.getElementById('overview-tier-breakdown').innerHTML = `
+                <div class="flex justify-between py-1 border-b border-black/[0.05] dark:border-white/[0.06]"><span>Ultimate</span><strong>${tiers.ultimate}</strong></div>
+                <div class="flex justify-between py-1 border-b border-black/[0.05] dark:border-white/[0.06]"><span>Plus</span><strong>${tiers.plus}</strong></div>
+                <div class="flex justify-between py-1 border-b border-black/[0.05] dark:border-white/[0.06]"><span>Starter</span><strong>${tiers.starter}</strong></div>
+                <div class="flex justify-between py-1"><span>1-Day Free Trial</span><strong>${tiers.free_trial}</strong></div>
+            `;
+        }
+
+        window.renderDirectory = function() {
+            const q = (document.getElementById('dir-search').value || '').toLowerCase().trim();
+            const roleF = document.getElementById('dir-role-filter').value;
+            let list = allUsers.filter(u => {
+                if (roleF !== 'all' && (u.role || 'student') !== roleF) return false;
+                if (!q) return true;
+                const blocksArr = toArraySafe(u.purchasedBlocks || u.blocks);
+                const hay = `${u.fullName || u.name || ''} ${u.email || ''} ${u.promoUsed || u.promoCode || ''} ${blocksArr.join(' ')}`.toLowerCase();
+                return hay.includes(q);
+            });
+
+            document.getElementById('dir-count-label').innerText = `${list.length} user${list.length === 1 ? '' : 's'}`;
+            const box = document.getElementById('dir-list');
+
+            if (list.length === 0) {
+                box.innerHTML = `<div class="p-8 text-center text-xs text-zinc-400">No matching users.</div>`;
+                return;
+            }
+
+            box.innerHTML = list.slice(0, 200).map(u => {
+                const role = u.role || 'student';
+                const tier = u.subscriptionTier || 'ultimate';
+                const blocksArr = toArraySafe(u.purchasedBlocks || u.blocks);
+                const blocks = blocksArr.join(', ') || 'None';
+                const promo = u.promoUsed || u.promoCode || '';
+                const name = u.fullName || u.name || 'Unnamed';
+                const roleCls = (role === 'master' || role === 'admin') ? 'bg-purple-500/15 text-purple-600' : role === 'ambassador' ? 'bg-emerald-500/15 text-emerald-600' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300';
+
+                return `
+                    <div class="p-3.5 px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-[13.5px] font-bold truncate">${escHtml(name)}</span>
+                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${roleCls}">${escHtml(role)}</span>
+                                ${role === 'student' ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">${escHtml(tier)}</span>` : ''}
+                            </div>
+                            <p class="text-[11.5px] text-zinc-500 truncate mt-0.5">${escHtml(u.email || '')} • Blocks: ${escHtml(blocks)}${promo ? ' • Promo: ' + escHtml(promo) : ''}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="openEditUserModal('${escHtml(u.uid)}')" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold card-press">Edit Plan / Blocks</button>
+                            <button onclick="sendPersonalNotice('${escHtml(u.uid)}', '${escHtml(name)}')" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold card-press">Notify</button>
+                            <button onclick="deleteUserDoc('${escHtml(u.uid)}', '${escHtml(u.email || '')}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/10 text-rose-500 text-xs font-semibold card-press">Delete</button>
+                        </div>
+                    </div>`;
+            }).join('');
+        };
+
+        function buildBlocksCheckboxes(rawSelectedBlocks) {
+            const arr = toArraySafe(rawSelectedBlocks);
+            const normalizedSelected = new Set();
+            const customUnknown = [];
+
+            arr.forEach(raw => {
+                const std = normalizeToStandardBlockId(raw);
+                if (KNOWN_BLOCK_IDS.has(std)) normalizedSelected.add(std);
+                else if (raw) customUnknown.push(String(raw));
+            });
+
+            const grid = document.getElementById('um-blocks-grid');
+            grid.innerHTML = BLOCK_GROUPS.map(group => `
+                <div>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block mb-1">${group.title}</span>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        ${group.items.map(b => {
+                            const checked = normalizedSelected.has(b.id) ? 'checked' : '';
+                            return `
+                                <label class="flex items-center gap-1.5 p-2 rounded-lg bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] cursor-pointer">
+                                    <input type="checkbox" name="um-block" value="${b.id}" ${checked} class="accent-emerald-600">
+                                    <span class="font-semibold truncate">${b.label}</span>
+                                </label>`;
+                        }).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            const customWrap = document.getElementById('um-custom-blocks-wrap');
+            const customGrid = document.getElementById('um-custom-blocks-grid');
+            if (customUnknown.length > 0) {
+                customWrap.classList.remove('hidden');
+                customGrid.innerHTML = customUnknown.map(tag => `
+                    <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 cursor-pointer">
+                        <input type="checkbox" name="um-block" value="${escHtml(tag)}" checked class="accent-emerald-600">
+                        <span class="font-mono font-bold">${escHtml(tag)}</span>
+                    </label>
+                `).join('');
+            } else {
+                customWrap.classList.add('hidden');
+                customGrid.innerHTML = '';
+            }
+        }
+
+        window.selectAllModalBlocks = function(checked) {
+            document.querySelectorAll('input[name="um-block"]').forEach(cb => { cb.checked = checked; });
+        };
+
+        window.toggleTrialOptionsUI = function(existingExpiry = null) {
+            const tier = document.getElementById('um-tier').value;
+            const box = document.getElementById('um-trial-box');
+            const statusText = document.getElementById('um-trial-status-text');
+            const resetCb = document.getElementById('um-reset-trial');
+            if (tier === 'free_trial') {
+                box.classList.remove('hidden');
+                if (existingExpiry) {
+                    const ms = typeof existingExpiry === 'number' ? existingExpiry : Date.parse(existingExpiry);
+                    const active = !isNaN(ms) && ms > Date.now();
+                    statusText.innerText = active ? `Active until ${new Date(ms).toLocaleString()}` : 'Trial expired — check to grant fresh 24h';
+                    resetCb.checked = !active;
+                } else {
+                    statusText.innerText = 'Grants 24 hours from save';
+                    resetCb.checked = true;
+                }
+            } else {
+                box.classList.add('hidden');
+            }
+        };
+
+        window.openCreateUserModal = function() {
+            document.getElementById('user-modal-title').innerText = 'Create Student Account';
+            document.getElementById('um-uid').value = '';
+            document.getElementById('um-name').value = '';
+            document.getElementById('um-email').value = '';
+            document.getElementById('um-email').disabled = false;
+            document.getElementById('um-pass').value = '';
+            document.getElementById('um-pass-wrap').classList.remove('hidden');
+            document.getElementById('um-reset-pw-btn').classList.add('hidden');
+            document.getElementById('um-role').value = 'student';
+            document.getElementById('um-tier').value = 'ultimate';
+            document.getElementById('um-promo').value = '';
+            document.getElementById('um-amount').value = '1500';
+            toggleTrialOptionsUI(null);
+            buildBlocksCheckboxes(['3rd_IX']);
+            document.getElementById('user-modal').classList.remove('hidden');
+        };
+
+        window.openEditUserModal = function(uid) {
+            const u = allUsers.find(x => x.uid === uid);
+            if (!u) return;
+            document.getElementById('user-modal-title').innerText = `Edit ${u.fullName || u.name || 'User'}`;
+            document.getElementById('um-uid').value = uid;
+            document.getElementById('um-name').value = u.fullName || u.name || '';
+            document.getElementById('um-email').value = u.email || '';
+            document.getElementById('um-email').disabled = true;
+            document.getElementById('um-pass-wrap').classList.add('hidden');
+            document.getElementById('um-reset-pw-btn').classList.remove('hidden');
+            document.getElementById('um-role').value = u.role || 'student';
+            const rawTier = String(u.subscriptionTier || 'ultimate').toLowerCase();
+            document.getElementById('um-tier').value = rawTier === 'trial' ? 'free_trial' : rawTier;
+            document.getElementById('um-promo').value = u.promoUsed || u.promoCode || '';
+            document.getElementById('um-amount').value = u.amountPaid || u.amount || 0;
+            toggleTrialOptionsUI(u.trialExpiresAt || null);
+            buildBlocksCheckboxes(u.purchasedBlocks || u.blocks || []);
+            document.getElementById('user-modal').classList.remove('hidden');
+        };
+
+        window.closeUserModal = function() { document.getElementById('user-modal').classList.add('hidden'); };
+
+        window.sendResetPasswordFromModal = async function() {
+            const email = document.getElementById('um-email').value.trim();
+            if (!email) return;
+            try {
+                await auth.sendPasswordResetEmail(email);
+                alert(`Password reset link sent to ${email}`);
+            } catch (err) {
+                alert('Failed to send reset email: ' + err.message);
+            }
+        };
+
+        window.saveUserModal = async function(e) {
+            e.preventDefault();
+            const btn = document.getElementById('um-submit-btn');
+            const uid = document.getElementById('um-uid').value.trim();
+            const fullName = document.getElementById('um-name').value.trim();
+            const email = document.getElementById('um-email').value.trim();
+            const pass = document.getElementById('um-pass').value;
+            const role = document.getElementById('um-role').value;
+            const tier = document.getElementById('um-tier').value;
+            const promoUsed = document.getElementById('um-promo').value.trim().toUpperCase();
+            const amountPaid = parseFloat(document.getElementById('um-amount').value) || 0;
+            const purchasedBlocks = Array.from(new Set(
+                Array.from(document.querySelectorAll('input[name="um-block"]:checked')).map(c => c.value)
+            ));
+
+            btn.disabled = true;
+            btn.innerText = 'Saving...';
+
+            try {
+                const payload = { fullName, role, subscriptionTier: tier, purchasedBlocks, promoUsed, amountPaid };
+                if (tier === 'free_trial') {
+                    const shouldReset = document.getElementById('um-reset-trial').checked;
+                    if (shouldReset || !uid) payload.trialExpiresAt = Date.now() + (24 * 60 * 60 * 1000);
+                } else {
+                    payload.trialExpiresAt = firebase.firestore.FieldValue.delete();
+                }
+
+                if (uid) {
+                    await db.collection('users').doc(uid).update(payload);
+                } else {
+                    if (!pass || pass.length < 6) throw new Error('Password must be at least 6 characters.');
+                    const secAuth = getSecondaryAuth();
+                    const cred = await secAuth.createUserWithEmailAndPassword(email, pass);
+                    const newUid = cred.user.uid;
+                    await secAuth.signOut();
+                    const createDoc = {
+                        fullName, email, role, subscriptionTier: tier, purchasedBlocks, promoUsed, amountPaid,
+                        totalMcqsDone: 0, totalCorrect: 0, streak: 0, createdAt: Date.now()
+                    };
+                    if (tier === 'free_trial') createDoc.trialExpiresAt = Date.now() + (24 * 60 * 60 * 1000);
+                    await db.collection('users').doc(newUid).set(createDoc);
+                }
+
+                closeUserModal();
+                await refreshAllAdminData();
+            } catch (err) {
+                alert('Error: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Save Changes';
+            }
+        };
+
+        window.sendPersonalNotice = async function(uid, name) {
+            const title = prompt(`Notification title for ${name}:`);
+            if (!title) return;
+            const message = prompt('Notification message:');
+            if (!message) return;
+            await db.collection('users').doc(uid).collection('notifications').add({
+                title: title.trim(), message: message.trim(), type: 'info', read: false, createdAt: Date.now()
+            });
+            alert('Notification sent!');
+        };
+
+        window.deleteUserDoc = async function(uid, email) {
+            if (!confirm(`Delete Firestore record for ${email || uid}?`)) return;
+            await db.collection('users').doc(uid).delete();
+            await refreshAllAdminData();
+        };
+
+        // ================= AMBASSADORS & PAYOUTS =================
+        window.createAmbassadorOneClick = async function(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-create-amb');
+            const fullName = document.getElementById('new-amb-name').value.trim();
+            const promoCode = document.getElementById('new-amb-promo').value.trim().toUpperCase();
+            let email = document.getElementById('new-amb-email').value.trim();
+            let password = document.getElementById('new-amb-pass').value.trim();
+            const mode = document.getElementById('new-amb-mode').value;
+            const rate = parseFloat(document.getElementById('new-amb-rate').value) || 20;
+
+            if (!fullName || !promoCode) return;
+            if (!email) {
+                const slug = fullName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'partner';
+                email = `${slug}.${Math.floor(100 + Math.random() * 899)}@blockify.amb`;
+            }
+            if (!password) {
+                password = `BLK-${Math.floor(1000 + Math.random() * 8999)}-${promoCode.slice(0, 3)}`;
+            }
+
+            btn.disabled = true;
+            btn.innerText = 'Creating...';
+
+            try {
+                const secAuth = getSecondaryAuth();
+                const cred = await secAuth.createUserWithEmailAndPassword(email, password);
+                const uid = cred.user.uid;
+                await secAuth.signOut();
+
+                await db.collection('users').doc(uid).set({
+                    fullName, email, role: 'ambassador', promoCode, createdAt: Date.now()
+                });
+
+                await db.collection('ambassadors').doc(uid).set({
+                    uid, fullName, email, promoCode, commissionMode: mode, commissionValue: rate, active: true, createdAt: Date.now()
+                });
+
+                const existingPromo = await db.collection('promoCodes').where('code', '==', promoCode).limit(1).get();
+                if (existingPromo.empty) {
+                    await db.collection('promoCodes').add({
+                        code: promoCode, discountPercent: 10, ambassadorUid: uid, ambassadorName: fullName, active: true, createdAt: Date.now()
+                    });
+                }
+
+                const curMonth = normalizeMonthKey(Date.now());
+                await db.collection('ambassador_payouts').doc(`${uid}_${curMonth}`).set({
+                    ambassadorUid: uid,
+                    ambassadorName: fullName,
+                    promoCode,
+                    monthKey: curMonth,
+                    monthLabel: formatMonthLabel(curMonth),
+                    totalSalesCount: 0,
+                    totalRevenue: 0,
+                    earnedAmount: 0,
+                    blockBreakdown: {},
+                    status: 'pending',
+                    deliveredAt: null,
+                    note: '',
+                    updatedAt: Date.now()
+                });
+
+                const portalUrl = getAmbassadorPortalUrl();
+                lastAmbCredsMessage = `Blockify Ambassador Portal\nLink: ${portalUrl}\nEmail: ${email}\nPassword: ${password}\nPromo Code: ${promoCode}`;
+                document.getElementById('amb-creds-preview').innerText = `Email: ${email}  |  Pass: ${password}  |  Code: ${promoCode}`;
+                document.getElementById('amb-wa-btn').href = `https://wa.me/?text=${encodeURIComponent(lastAmbCredsMessage)}`;
+                document.getElementById('amb-creds-box').classList.remove('hidden');
+
+                document.getElementById('create-amb-form').reset();
+                document.getElementById('new-amb-rate').value = '20';
+                await refreshAllAdminData();
+            } catch (err) {
+                alert('Error creating ambassador: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerText = 'Create Account';
+            }
+        };
+
+        window.copyAmbCreds = function() {
+            if (!lastAmbCredsMessage) return;
+            navigator.clipboard.writeText(lastAmbCredsMessage).then(() => alert('Credentials copied!'));
+        };
+
+        window.syncAndRenderAmbassadors = async function() {
+            const listEl = document.getElementById('admin-amb-list');
+            if (!listEl) return;
+
+            const selectedMonth = document.getElementById('amb-month-picker')?.value || normalizeMonthKey(Date.now());
+            if (allAmbassadors.length === 0) {
+                listEl.innerHTML = `<div class="p-8 text-center text-xs text-zinc-400 bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl">No ambassadors yet. Use the form above to add one in one click.</div>`;
+                return;
+            }
+
+            const docsToSync = [];
+
+            const html = allAmbassadors.map(amb => {
+                const code = String(amb.promoCode || '').trim().toUpperCase();
+                const mode = amb.commissionMode || 'percent';
+                const rate = Number(amb.commissionValue || 20);
+                const monthlyMap = {};
+
+                allUsers.forEach(st => {
+                    const stPromo = String(st.promoUsed || st.promoCode || '').trim().toUpperCase();
+                    if (stPromo === code && st.role !== 'ambassador' && st.role !== 'master' && st.role !== 'admin') {
+                        const mKey = normalizeMonthKey(st.createdAt);
+                        if (!monthlyMap[mKey]) monthlyMap[mKey] = { count: 0, revenue: 0, earned: 0, blockBreakdown: {} };
+                        const tierDefault = st.subscriptionTier === 'starter' ? 1000 : st.subscriptionTier === 'plus' ? 1200 : 1500;
+                        const paid = Number(st.amountPaid || st.amount || tierDefault);
+                        const rawBlks = toArraySafe(st.purchasedBlocks || st.blocks);
+                        const blocks = rawBlks.length > 0 ? rawBlks.map(prettifyBlock) : ['Block'];
+                        const earned = mode === 'fixed' ? (rate * blocks.length) : (paid * (rate / 100));
+                        const perBlockEarned = earned / blocks.length;
+                        const perBlockRev = paid / blocks.length;
+
+                        monthlyMap[mKey].count += 1;
+                        monthlyMap[mKey].revenue += paid;
+                        monthlyMap[mKey].earned += earned;
+                        blocks.forEach(bName => {
+                            if (!monthlyMap[mKey].blockBreakdown[bName]) monthlyMap[mKey].blockBreakdown[bName] = { count: 0, revenue: 0, earned: 0 };
+                            monthlyMap[mKey].blockBreakdown[bName].count += 1;
+                            monthlyMap[mKey].blockBreakdown[bName].revenue += perBlockRev;
+                            monthlyMap[mKey].blockBreakdown[bName].earned += perBlockEarned;
+                        });
+                    }
+                });
+
+                allManualSales.forEach(ms => {
+                    if (ms.ambassadorUid === amb.uid) {
+                        const mKey = ms.monthKey || normalizeMonthKey(ms.createdAt);
+                        if (!monthlyMap[mKey]) monthlyMap[mKey] = { count: 0, revenue: 0, earned: 0, blockBreakdown: {} };
+                        const bName = ms.blockLabel || 'Block';
+                        const earned = Number(ms.commissionEarned || 0);
+                        monthlyMap[mKey].count += 1;
+                        monthlyMap[mKey].revenue += Number(ms.amountPaid || 0);
+                        monthlyMap[mKey].earned += earned;
+                        if (!monthlyMap[mKey].blockBreakdown[bName]) monthlyMap[mKey].blockBreakdown[bName] = { count: 0, revenue: 0, earned: 0 };
+                        monthlyMap[mKey].blockBreakdown[bName].count += 1;
+                        monthlyMap[mKey].blockBreakdown[bName].earned += earned;
+                    }
+                });
+
+                if (!monthlyMap[selectedMonth]) {
+                    monthlyMap[selectedMonth] = { count: 0, revenue: 0, earned: 0, blockBreakdown: {} };
+                }
+
+                Object.entries(monthlyMap).forEach(([mKey, mData]) => {
+                    const docId = `${amb.uid}_${mKey}`;
+                    const prev = allPayoutsMap[docId];
+                    if (mData.count > 0 || prev) {
+                        const docData = {
+                            ambassadorUid: amb.uid,
+                            ambassadorName: amb.fullName,
+                            promoCode: code,
+                            monthKey: mKey,
+                            monthLabel: formatMonthLabel(mKey),
+                            totalSalesCount: mData.count,
+                            totalRevenue: Math.round(mData.revenue),
+                            earnedAmount: Math.round(mData.earned),
+                            blockBreakdown: mData.blockBreakdown,
+                            status: prev?.status || 'pending',
+                            deliveredAt: prev?.deliveredAt || null,
+                            note: prev?.note || '',
+                            updatedAt: Date.now()
+                        };
+                        const changed = !prev || prev.totalSalesCount !== docData.totalSalesCount || prev.earnedAmount !== docData.earnedAmount;
+                        allPayoutsMap[docId] = docData;
+                        if (changed) docsToSync.push({ docId, docData });
+                    }
+                });
+
+                const cur = allPayoutsMap[`${amb.uid}_${selectedMonth}`] || { totalSalesCount: 0, earnedAmount: 0, status: 'pending', blockBreakdown: {} };
+                const paid = cur.status === 'delivered';
+                const blkText = Object.entries(cur.blockBreakdown || {}).map(([b, i]) => `${b}: ${i.count} (Rs. ${Math.round(i.earned)})`).join(' • ') || 'No sales in this month';
+
+                return `
+                    <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="min-w-0 space-y-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h4 class="text-[14.5px] font-bold">${escHtml(amb.fullName)}</h4>
+                                <span class="text-[10.5px] font-mono font-bold px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800">${escHtml(code)}</span>
+                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${paid ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}">
+                                    ${paid ? 'Delivered' : 'Pending'}
+                                </span>
+                            </div>
+                            <p class="text-[11.5px] text-zinc-500">${escHtml(amb.email)} • ${formatMonthLabel(selectedMonth)}: <strong>Rs. ${Math.round(cur.earnedAmount || 0).toLocaleString()}</strong> (${cur.totalSalesCount || 0} sales)</p>
+                            <p class="text-[11px] text-zinc-400 truncate">${escHtml(blkText)}</p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button onclick="addManualSale('${escHtml(amb.uid)}', '${escHtml(code)}', '${escHtml(selectedMonth)}')" class="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold card-press">+ Sale</button>
+                            <button onclick="openAmbHistory('${escHtml(amb.uid)}', '${escHtml(amb.fullName)}')" class="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold card-press">History</button>
+                            ${paid
+                                ? `<button onclick="setAmbPayoutStatus('${escHtml(amb.uid)}', '${escHtml(selectedMonth)}', 'pending')" class="px-3.5 py-2 rounded-xl bg-zinc-200 dark:bg-zinc-700 text-xs font-bold card-press">Mark Pending</button>`
+                                : `<button onclick="setAmbPayoutStatus('${escHtml(amb.uid)}', '${escHtml(selectedMonth)}', 'delivered')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold card-press">Delivered</button>`
+                            }
+                        </div>
+                    </div>`;
+            }).join('');
+
+            listEl.innerHTML = html;
+            renderOverview();
+
+            if (docsToSync.length > 0) {
+                for (let i = 0; i < docsToSync.length; i += 400) {
+                    const batch = db.batch();
+                    docsToSync.slice(i, i + 400).forEach(it => {
+                        batch.set(db.collection('ambassador_payouts').doc(it.docId), it.docData, { merge: true });
+                    });
+                    await batch.commit().catch(e => console.warn('Payout sync error:', e));
+                }
+            }
+        };
+
+        window.setAmbPayoutStatus = async function(ambUid, monthKey, nextStatus) {
+            const docId = `${ambUid}_${monthKey}`;
+            let note = '';
+            if (nextStatus === 'delivered') {
+                note = prompt('Optional payment reference (e.g. JazzCash / Bank ID):', '') || '';
+            }
+            const cur = allPayoutsMap[docId] || { ambassadorUid: ambUid, monthKey, monthLabel: formatMonthLabel(monthKey), earnedAmount: 0, totalSalesCount: 0, blockBreakdown: {} };
+            const updated = {
+                ...cur,
+                status: nextStatus,
+                deliveredAt: nextStatus === 'delivered' ? Date.now() : null,
+                note: nextStatus === 'delivered' ? note : '',
+                updatedAt: Date.now()
+            };
+            await db.collection('ambassador_payouts').doc(docId).set(updated, { merge: true });
+            allPayoutsMap[docId] = updated;
+            await syncAndRenderAmbassadors();
+        };
+
+        window.addManualSale = async function(ambUid, code, monthKey) {
+            const blockLabel = prompt('Which Block was sold? (e.g. Block IX, Block VIII)', 'Block IX');
+            if (!blockLabel) return;
+            const comm = parseFloat(prompt('Ambassador commission earned (Rs.):', '300'));
+            if (isNaN(comm) || comm <= 0) return;
+
+            const newSale = {
+                ambassadorUid: ambUid, promoCode: code, blockLabel: blockLabel.trim(),
+                commissionEarned: comm, amountPaid: comm * 5, monthKey, createdAt: Date.now()
+            };
+            const ref = await db.collection('ambassador_sales').add(newSale);
+            allManualSales.push({ id: ref.id, ...newSale });
+            await syncAndRenderAmbassadors();
+        };
+
+        window.openAmbHistory = async function(ambUid, name) {
+            document.getElementById('amb-hist-title').innerText = `${name} — Payout History`;
+            const body = document.getElementById('amb-hist-body');
+            body.innerHTML = '<p class="text-xs text-zinc-500">Loading...</p>';
+            document.getElementById('amb-history-modal').classList.remove('hidden');
+
+            const snap = await db.collection('ambassador_payouts').where('ambassadorUid', '==', ambUid).get();
+            const rows = [];
+            snap.forEach(d => rows.push(d.data()));
+            rows.sort((a, b) => String(b.monthKey || '').localeCompare(String(a.monthKey || '')));
+
+            document.getElementById('amb-hist-sub').innerText = `${rows.length} monthly records`;
+            body.innerHTML = rows.length === 0
+                ? '<p class="text-xs text-zinc-400 text-center py-6">No payout history yet.</p>'
+                : rows.map(p => {
+                    const paid = p.status === 'delivered';
+                    const dt = p.deliveredAt ? new Date(p.deliveredAt).toLocaleDateString() : '';
+                    const blks = Object.entries(p.blockBreakdown || {}).map(([b, i]) => `${b}: ${i.count} (Rs. ${Math.round(i.earned)})`).join(' • ');
+                    return `
+                        <div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-[#1c1c20] border border-black/[0.05] dark:border-white/[0.06] flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold">${escHtml(p.monthLabel || p.monthKey)}</span>
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${paid ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}">${paid ? 'Delivered' : 'Pending'}</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-500 mt-0.5">${escHtml(blks || '0 sales')}${dt ? ' • ' + dt : ''}${p.note ? ' • ' + escHtml(p.note) : ''}</p>
+                            </div>
+                            <span class="text-sm font-bold shrink-0">Rs. ${Math.round(p.earnedAmount || 0).toLocaleString()}</span>
+                        </div>`;
+                }).join('');
+        };
+
+        // ================= PROMO CODES =================
+        window.createPromoCode = async function(e) {
+            e.preventDefault();
+            const code = document.getElementById('promo-code-inp').value.trim().toUpperCase();
+            const discountPercent = parseFloat(document.getElementById('promo-disc-inp').value) || 0;
+            const ambassadorName = document.getElementById('promo-amb-inp').value.trim();
+            if (!code) return;
+
+            await db.collection('promoCodes').add({ code, discountPercent, ambassadorName, active: true, createdAt: Date.now() });
+            document.getElementById('create-promo-form').reset();
+            document.getElementById('promo-disc-inp').value = '10';
+            await refreshAllAdminData();
+        };
+
+        function renderPromos() {
+            const box = document.getElementById('admin-promo-list');
+            if (allPromos.length === 0) {
+                box.innerHTML = `<div class="p-6 text-center text-xs text-zinc-400">No promo codes created yet.</div>`;
+                return;
+            }
+            box.innerHTML = allPromos.map(p => {
+                const code = String(p.code || p.promoCode || p.id || '').toUpperCase();
+                const disc = p.discountPercent ?? p.discount ?? p.percentage ?? 0;
+                const isActive = p.active !== false && p.isActive !== false;
+                const ambName = p.ambassadorName || p.ambassador || '';
+                const usedCount = allUsers.filter(u => String(u.promoUsed || u.promoCode || '').trim().toUpperCase() === code).length;
+                return `
+                    <div class="p-3.5 px-4 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[13.5px] font-mono font-bold">${escHtml(code)}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isActive ? 'bg-emerald-500/15 text-emerald-600' : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-500'}">${isActive ? 'Active' : 'Paused'}</span>
+                            </div>
+                            <p class="text-[11px] text-zinc-500">${disc}% off • ${usedCount} uses${ambName ? ' • ' + escHtml(ambName) : ''}</p>
+                        </div>
+                        <div class="flex gap-1.5 shrink-0">
+                            <button onclick="togglePromoActive('${escHtml(p.id)}', ${isActive})" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">${isActive ? 'Pause' : 'Activate'}</button>
+                            <button onclick="deletePromo('${escHtml(p.id)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/10 text-rose-500 text-xs font-semibold">Delete</button>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        window.togglePromoActive = async function(id, cur) {
+            await db.collection('promoCodes').doc(id).update({ active: !cur });
+            await refreshAllAdminData();
+        };
+
+        window.deletePromo = async function(id) {
+            if (!confirm('Delete this promo code?')) return;
+            await db.collection('promoCodes').doc(id).delete();
+            await refreshAllAdminData();
+        };
+
+        // ================= GLOBAL NOTICES & SYSTEM =================
+        window.sendGlobalNotice = async function(e) {
+            e.preventDefault();
+            const title = document.getElementById('global-notif-title').value.trim();
+            const message = document.getElementById('global-notif-msg').value.trim();
+            const type = document.getElementById('global-notif-type').value;
+            if (!title || !message) return;
+
+            await db.collection('global_notifications').add({ title, message, type, createdAt: Date.now() });
+            document.getElementById('global-notif-title').value = '';
+            document.getElementById('global-notif-msg').value = '';
+            await refreshAllAdminData();
+        };
+
+        function renderGlobalNotifs(snap) {
+            const box = document.getElementById('global-notifs-list');
+            const items = [];
+            snap.forEach(d => items.push({ id: d.id, ...d.data() }));
+            box.innerHTML = items.length === 0
+                ? '<p class="text-xs text-zinc-400">No announcements yet.</p>'
+                : items.map(n => `
+                    <div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-[#1c1c20] flex items-start justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <span class="font-bold block truncate">${escHtml(n.title)}</span>
+                            <span class="text-zinc-500 block truncate">${escHtml(n.message)}</span>
+                        </div>
+                        <button onclick="deleteGlobalNotice('${escHtml(n.id)}')" class="text-rose-500 text-[11px] font-bold shrink-0">Delete</button>
+                    </div>`).join('');
+        }
+
+        window.deleteGlobalNotice = async function(id) {
+            await db.collection('global_notifications').doc(id).delete();
+            await refreshAllAdminData();
+        };
+
+        window.saveSystemAiKey = async function() {
+            const key = document.getElementById('sys-ai-key').value.trim();
+            if (!key) return;
+            await db.collection('system_config').doc('ai').set({ gemini_key: key }, { merge: true });
+            alert('API key updated!');
+        };
+
+        initTheme();
+        lucide.createIcons();
+    </script>
+</body>
+</html>
