@@ -1701,9 +1701,22 @@ backface-visibility: hidden;
     box-sizing: border-box !important;
 }
 
+/* Persistent iOS Status Bar Tint Cap: Permanently welds to physical notch area */
+#ios-status-bar-cap {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    height: env(safe-area-inset-top, 0px) !important;
+    z-index: 9999 !important;
+    pointer-events: none !important;
+    background-color: #10b981;
+    transition: background-color 0.25s ease;
+}
+
 /* 3. Headers own the top notch inset; bottom controls naturally clear the home-bar via safe-area */
 .safe-pt {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 0.625rem) !important;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 0.5rem) !important;
 }
 #mcq-action-container {
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.65rem) !important;
@@ -2797,6 +2810,9 @@ h1, h2, h3, h4, h5, h6, .font-display {
     </svg>
 
     <div id="app-container">
+
+        <!-- Continuous Physical Notch/Status Bar Cap -->
+        <div id="ios-status-bar-cap"></div>
 
         <!-- ================= NETWORK STATUS TOAST ================= -->
         <div id="network-status-toast" class="fixed top-[calc(env(safe-area-inset-top,32px)+16px)] left-4 right-4 z-[500] transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] transform -translate-y-[250%] opacity-0 pointer-events-none flex justify-center">
@@ -12105,30 +12121,49 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
         function syncTopNotchColor(screenId) {
             const isDark = document.documentElement.classList.contains('dark');
             const meta = document.getElementById('meta-theme-color');
-            let topColor = isDark ? '#000000' : '#F2F2F7';
+            const cap = document.getElementById('ios-status-bar-cap');
+
+            let headerColor = isDark ? '#09090B' : '#F7F7F8';
             let canvasColor = isDark ? '#000000' : '#F2F2F7';
 
             if (screenId === 'dashboard') {
-                topColor = '#10b981';
+                headerColor = '#10b981'; // Dashboard sticky emerald bar
                 canvasColor = isDark ? '#000000' : '#F2F2F7';
             } else if (screenId === 'login') {
-                topColor = isDark ? '#065f46' : '#10b981';
-                canvasColor = isDark ? '#000000' : '#ffffff';
+                headerColor = isDark ? '#065f46' : '#10b981'; // Auth hero emerald cap
+                canvasColor = isDark ? '#09090b' : '#ffffff';
             } else if (screenId === 'mcq_screen') {
-                topColor = isDark ? '#065f46' : '#047857';
+                headerColor = isDark ? '#065f46' : '#047857'; // Medical-green MCQ gradient top
                 canvasColor = isDark ? '#000000' : '#F2F2F7';
             } else if (screenId === 'blockifai') {
-                topColor = '#10b981';
+                headerColor = '#10b981'; // BlockifAI emerald chat top bar
                 canvasColor = isDark ? '#000000' : '#ffffff';
             } else if (screenId === 'onboarding' || screenId === 'arena_battle' || screenId === 'arena_result') {
-                topColor = '#000000';
+                headerColor = '#000000';
                 canvasColor = '#000000';
             } else if (screenId === 'notes_viewer') {
-                topColor = isDark ? '#121316' : '#ffffff';
+                headerColor = isDark ? '#121316' : '#ffffff'; // Quick Notes reader bar
                 canvasColor = isDark ? '#121316' : '#fafafc';
+            } else if (screenId === 'module_selection' || screenId === 'lo_selection' || screenId === 'session_builder' || screenId === 'analytics' || screenId === 'result_screen' || screenId === 'one_liners' || screenId === 'b9_viewer') {
+                headerColor = isDark ? '#09090B' : '#F7F7F8'; // Minimal native screens sticky blur top
+                canvasColor = isDark ? '#000000' : '#F2F2F7';
+            } else if (screenId === 'explore') {
+                headerColor = '#10b981'; // Syllabus Explore header
+                canvasColor = isDark ? '#000000' : '#F2F2F7';
+            } else if (screenId === 'shared_mcq') {
+                headerColor = '#047857';
+                canvasColor = isDark ? '#09090B' : '#F7F7F8';
             }
 
-            if (meta) meta.setAttribute('content', topColor);
+            // 1. Sync PWA meta theme-color tag
+            if (meta) meta.setAttribute('content', headerColor);
+
+            // 2. Sync physical notch overlay cap
+            if (cap) {
+                cap.style.setProperty('background-color', headerColor, 'important');
+            }
+
+            // 3. Keep base canvas strictly matching to prevent any bleed
             document.documentElement.style.setProperty('background-color', canvasColor, 'important');
             document.body.style.setProperty('background-color', canvasColor, 'important');
             const appWrap = document.getElementById('app-container');
