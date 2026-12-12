@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>blockify — Modular MBBS</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <style>
+    :root {
+      --canvas: #ebebeb;
+      --surface: #ffffff;
+      --ios-bg: #F2F2F7;
+      --emerald: #10b981;
+      --emerald-deep: #047857;
+      --emerald-mint: #6ee7b7;
+      --blue: #3b82f6;
+      --cyan: #4bb8d6;
+      --ink: #09090b;
+      --muted: #71717a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      font-family: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141416;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #viewport-shell {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #stage {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      background: var(--canvas);
+      overflow: hidden;
+      transform-origin: center center;
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
+    }
+
+    body.reel-mode #stage {
+      width: 720px;
+      height: 1280px;
+    }
+
+    #bg-wash {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 22% 88%, rgba(16, 185, 129, 0.26) 0%, transparent 48%),
+        radial-gradient(circle at 82% 16%, rgba(59, 130, 246, 0.22) 0%, transparent 48%),
+        #ebebeb;
+    }
+
+    .brand-grad-text {
+      background: linear-gradient(135deg, #10b981 50%, #3b82f6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .caret {
+      display: inline-block;
+      width: 2.5px;
+      height: 1em;
+      background: #09090b;
+      vertical-align: -0.14em;
+      margin-left: 2px;
+      animation: blink 0.65s steps(2, start) infinite;
+    }
+    @keyframes blink { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+
+    #cam {
+      position: absolute;
+      inset: 0;
+      transform-origin: center center;
+      perspective: 1400px;
+    }
+
+    /* ==================== BEAT 1 & 2: LOGO -> SPLIT -> DRUM ==================== */
+    #intro-logo-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      pointer-events: none;
+    }
+
+    #intro-title-split {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 54px;
+      font-weight: 600;
+      letter-spacing: -0.035em;
+      color: var(--ink);
+      opacity: 0;
+      z-index: 28;
+    }
+
+    #split-hairline {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 0px;
+      height: 1px;
+      background: rgba(0, 0, 0, 0.14);
+      z-index: 24;
+    }
+
+    #drum-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      z-index: 25;
+      pointer-events: none;
+    }
+    .drum-inner {
+      position: relative;
+      width: 960px;
+      height: 360px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 32px;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 26%, #000 74%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 26%, #000 74%, transparent 100%);
+    }
+    body.reel-mode .drum-inner { width: 640px; padding: 0 20px; }
+
+    #drum-left-track {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transform: translateY(120px);
+    }
+    .drum-item {
+      font-size: 38px;
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      color: #bdbdc2;
+      height: 48px;
+      line-height: 48px;
+      transition: color 0.18s ease;
+    }
+    body.reel-mode .drum-item { font-size: 28px; }
+    .drum-item.active { color: #18181b; }
+
+    .drum-right-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 34px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      background: var(--canvas);
+      padding-left: 16px;
+      z-index: 5;
+    }
+    body.reel-mode .drum-right-label { font-size: 26px; }
+
+    #drum-pointer {
+      position: absolute;
+      left: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      color: #09090b;
+    }
+
+    /* ==================== BEAT 3: 3 OVERLAPPING SPHERES ==================== */
+    #spheres-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 26;
+      pointer-events: none;
+      opacity: 0;
+    }
+    .morph-sphere {
+      position: absolute;
+      width: 215px;
+      height: 215px;
+      border-radius: 999px;
+      mix-blend-mode: multiply;
+    }
+
+    /* ==================== REAL BLOCKIFY UI WORKSPACE (NO MOCKUP) ==================== */
+    #app-workspace {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 1040px;
+      height: 590px;
+      background: var(--ios-bg);
+      border-radius: 20px;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.10);
+      overflow: hidden;
+      opacity: 0;
+      z-index: 27;
+      display: flex;
+    }
+    body.reel-mode #app-workspace {
+      width: 640px;
+      height: 940px;
+      flex-direction: column;
+    }
+
+    /* ----- 1. DASHBOARD ----- */
+    #screen-dash {
+      position: absolute;
+      inset: 0;
+      background: #F2F2F7;
+      display: flex;
+      flex-direction: column;
+      z-index: 3;
+    }
+    .real-dash-bar {
+      background: #10b981;
+      height: 54px;
+      padding: 0 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+    .real-avatar {
+      width: 34px; height: 34px; border-radius: 999px;
+      background: #047857; border: 2px solid rgba(255,255,255,0.22);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 13px;
+    }
+    .real-block-pill {
+      background: rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.12);
+      padding: 6px 15px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .dash-content-inner {
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 22px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .continue-ring {
+      border-radius: 16px;
+      padding: 1.5px;
+      background: conic-gradient(from 0deg, #10b981 72%, rgba(0, 0, 0, 0.06) 72%);
+    }
+    .continue-inner {
+      background: #ffffff;
+      border-radius: 14.5px;
+      padding: 16px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .streak-dark {
+      background: #18181b;
+      border-radius: 16px;
+      padding: 16px;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .streak-matrix {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      margin-top: 10px;
+    }
+    .streak-cell {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 3px;
+      background: rgba(63, 63, 70, 0.5);
+    }
+    .streak-cell.done { background: rgba(16, 185, 129, 0.85); }
+    .streak-cell.today { background: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.65); }
+
+    .dash-tile {
+      background: #fafafa;
+      border: 1px solid #ededf0;
+      border-radius: 18px;
+      padding: 15px 16px;
+      min-height: 90px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .dash-tile h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #09090b;
+      letter-spacing: -0.02em;
+    }
+
+    /* ----- 2. 5-OPTION MCQ + SPLIT-SCREEN BLOCKIFAI ----- */
+    #screen-mcq-split-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      background: #fafafa;
+      opacity: 0;
+      z-index: 4;
+    }
+    body.reel-mode #screen-mcq-split-wrap { flex-direction: column; }
+
+    #pane-mcq {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: #fafafa;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .mcq-top-bar {
+      background: linear-gradient(135deg, #047857 0%, #10b981 58%, #6ee7b7 100%);
+      padding: 13px 26px 11px;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+    .mcq-dots-track {
+      position: relative; height: 14px; flex: 1;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .mcq-dots-base {
+      position: absolute; left: 4px; right: 4px; top: 50%; height: 2px;
+      transform: translateY(-50%); background: rgba(255,255,255,0.28); border-radius: 999px;
+    }
+    .mcq-dots-fill {
+      position: absolute; left: 4px; top: 50%; height: 2.5px;
+      transform: translateY(-50%); background: #fff; border-radius: 999px;
+    }
+    .mcq-dot {
+      position: relative; z-index: 2; width: 7px; height: 7px;
+      border-radius: 999px; background: rgba(255,255,255,0.4);
+    }
+    .mcq-dot.done { background: #d1fae5; border: 1.5px solid #fff; }
+    .mcq-dot.active { background: #fff; transform: scale(1.4); box-shadow: 0 0 0 3px rgba(255,255,255,0.28); }
+
+    .mcq-body {
+      flex: 1;
+      padding: 16px 26px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .mcq-opt-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 10px;
+    }
+    .mcq-opt-row {
+      width: 100%;
+      padding: 9.5px 15px;
+      border-radius: 15px;
+      border: 1.5px solid #e4e4e7;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      color: #18181b;
+    }
+    .mcq-opt-row.selected { border-color: #4bb8d6; color: #0284c7; font-weight: 600; }
+    .mcq-opt-row.correct {
+      background: #10b981;
+      border-color: #10b981;
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.26);
+    }
+
+    .blockifai-liquid-btn {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      box-shadow: 0 6px 18px -4px rgba(16, 185, 129, 0.22);
+      border-radius: 999px;
+      padding: 9px 15px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #09090b;
+      white-space: nowrap;
+    }
+
+    /* ----- REAL BLOCKIFAI RIGHT SPLIT PANE ----- */
+    #pane-ai {
+      width: 0%;
+      height: 100%;
+      background: #ffffff;
+      border-left: 1px solid rgba(0, 0, 0, 0.08);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      opacity: 0;
+      flex-shrink: 0;
+    }
+    body.reel-mode #pane-ai {
+      width: 100%;
+      height: 0%;
+      border-left: none;
+      border-top: 1px solid rgba(0, 0, 0, 0.08);
+    }
+    .ai-top-bar {
+      background: linear-gradient(135deg, #10b981 65%, #3b82f6 100%);
+      padding: 14px 18px;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    /* Real BlockifAI 4-Pixel Thinking Grid */
+    .px-think-grid {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 0;
+    }
+    .px-think-sq {
+      width: 7px;
+      height: 7px;
+      border-radius: 1.5px;
+      animation: pxDotPulse 0.95s ease-in-out infinite;
+    }
+    .px-think-sq:nth-child(1) { background: #047857; animation-delay: 0s; }
+    .px-think-sq:nth-child(2) { background: #10b981; animation-delay: 0.14s; }
+    .px-think-sq:nth-child(3) { background: #34d399; animation-delay: 0.28s; }
+    .px-think-sq:nth-child(4) { background: #6ee7b7; animation-delay: 0.42s; }
+    @keyframes pxDotPulse {
+      0%, 100% { opacity: 0.28; transform: scale(0.84); }
+      50% { opacity: 1; transform: scale(1.06); }
+    }
+
+    /* Real BlockifAI Optical-Blur Green Word Token */
+    .bf-word {
+      display: inline-block;
+      margin-right: 4px;
+      opacity: 0;
+      color: transparent;
+      text-shadow: 0 0 11px rgba(16, 185, 129, 0.95), 3px 0 6px rgba(110, 231, 183, 0.75);
+      background-image: radial-gradient(rgba(16, 185, 129, 0.35) 1.2px, transparent 1.2px);
+      background-size: 4px 4px;
+      border-radius: 3px;
+    }
+
+    @property --angle {
+      syntax: '<angle>';
+      initial-value: 0deg;
+      inherits: false;
+    }
+    @keyframes spinBorder {
+      0% { --angle: 0deg; }
+      100% { --angle: 360deg; }
+    }
+    .ai-composer-ring {
+      padding: 1.5px;
+      border-radius: 26px;
+      background: conic-gradient(from var(--angle), #10b981, #3b82f6, #10b981);
+      animation: spinBorder 3s linear infinite;
+    }
+
+    /* ----- 3. REAL CLOZE CARD ----- */
+    #screen-cloze {
+      position: absolute;
+      inset: 0;
+      background: #F7F7F8;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      z-index: 6;
+    }
+    .cloze-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 10px;
+      margin: 0 3px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #047857;
+      font-weight: 700;
+    }
+    .cloze-pill.revealed {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid #0f766e;
+      border-radius: 0;
+      padding: 0 2px;
+      color: #0f766e;
+      font-weight: 800;
+    }
+
+    /* ----- 4. REAL BLOCKIFINITY LAYER (31-PIXEL INFINITY + STYLE CAPSULES) ----- */
+    #screen-blockifinity {
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      z-index: 7;
+    }
+    .bf-inf-panel {
+      width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .bf-cap {
+      width: 100%;
+      padding: 15px 22px;
+      border-radius: 999px;
+      background: #F2F2F7;
+      color: #09090b;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14.5px;
+      font-weight: 600;
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+    .bf-cap.active {
+      background: #047857;
+      color: #ffffff;
+      font-weight: 700;
+      box-shadow: 0 10px 26px rgba(4, 120, 87, 0.25);
+    }
+
+    /* 31-Pixel Infinity Cells */
+    @keyframes pixelPulseFade {
+      0%, 15% { opacity: 0.22; transform: scale(0.88); }
+      50% { opacity: 1; transform: scale(1.04); }
+      85%, 100% { opacity: 0.22; transform: scale(0.88); }
+    }
+    .px-inf-cell {
+      animation: pixelPulseFade 2.2s ease-in-out infinite;
+      transform-origin: center;
+    }
+
+    /* ==================== ARCHITECTURAL HAIRLINE GRID OUTRO ==================== */
+    #arch-grid {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      pointer-events: none;
+      opacity: 0;
+    }
+    .grid-h { position: absolute; left: 0; right: 0; height: 1px; background: rgba(0, 0, 0, 0.08); }
+    .grid-v { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(0, 0, 0, 0.08); }
+    #grid-center-box {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: 560px; height: 320px; background: #ffffff;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.05);
+    }
+    #grid-dim-tag {
+      position: absolute; top: -22px; left: 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #71717a;
+    }
+
+    #final-outro {
+      position: absolute; inset: 0; z-index: 40;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; opacity: 0; pointer-events: none;
+    }
+
+    #ui-cursor {
+      position: absolute; z-index: 95; pointer-events: none; opacity: 0;
+      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.22));
+    }
+    #ui-ripple {
+      position: absolute; width: 42px; height: 42px; border-radius: 999px;
+      border: 2.5px solid #10b981; background: rgba(16, 185, 129, 0.2);
+      transform: translate(-50%, -50%) scale(0.2);
+      opacity: 0; z-index: 94; pointer-events: none;
+    }
+
+    /* ==================== STUDIO HUD ==================== */
+    #sound-nudge {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 9999;
+      background: rgba(18, 18, 20, 0.86); backdrop-filter: blur(12px);
+      color: #fff; padding: 8px 16px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; border: 1px solid rgba(255,255,255,0.14);
+      cursor: pointer; display: flex; align-items: center; gap: 8px; transition: opacity 0.25s ease;
+    }
+    #sound-nudge.gone { opacity: 0; pointer-events: none; }
+
+    #studio-hud {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 9999;
+      display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+      background: rgba(18, 18, 20, 0.85); backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12); color: #fff;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #studio-hud.hud-hidden { opacity: 0; pointer-events: none; transform: translate(-50%, 24px); }
+    .hud-btn {
+      background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.08);
+      color: #fff; font-size: 11px; font-weight: 600; padding: 5px 10px;
+      border-radius: 999px; cursor: pointer; white-space: nowrap;
+    }
+    .hud-btn.active { background: #10b981; border-color: #10b981; color: #041d15; }
+    #hud-scrubber { width: 140px; accent-color: #10b981; cursor: pointer; }
+    #hud-time { font-family: monospace; font-size: 11px; color: #a1a1aa; min-width: 64px; text-align: center; }
+    #hud-restore-pill {
+      position: fixed; bottom: 14px; right: 14px; z-index: 9998;
+      padding: 6px 12px; border-radius: 999px; background: rgba(18,18,20,0.55);
+      color: rgba(255,255,255,0.75); font-size: 11px; font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.12); cursor: pointer; display: none;
+    }
+    #hud-restore-pill.show { display: block; }
+  </style>
+</head>
+<body>
+
+  <svg width="0" height="0" style="position:absolute;">
+    <defs>
+      <linearGradient id="iconGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="65%" stop-color="#10b981" />
+        <stop offset="100%" stop-color="#3b82f6" />
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <button id="sound-nudge" onclick="enableAudio()">Tap for Adaptive Soundtrack &amp; Crisp SFX</button>
+
+  <div id="viewport-shell">
+    <div id="stage">
+      <div id="bg-wash"></div>
+
+      <div id="cam">
+
+        <!-- ==================== BEAT 1: LOGO -> CLEAN TITLE SPLIT (FIXED &) ==================== -->
+        <div id="intro-logo-wrap">
+          <div id="intro-wordmark" style="display:flex; align-items:center; gap:14px;">
+            <svg width="44" height="44" viewBox="0 0 100 100" fill="none">
+              <g stroke="#09090b" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M50 7 L69 18 L69 40 L50 51 L31 40 L31 18 Z"/>
+                <path d="M50 29 L31 18 M50 29 L69 18 M50 29 L50 51"/>
+                <path d="M30 42 L49 53 L49 75 L30 86 L11 75 L11 53 Z" stroke="#10b981"/>
+                <path d="M30 64 L11 53 M30 64 L49 53 M30 64 L30 86" stroke="#10b981"/>
+                <path d="M70 42 L89 53 L89 75 L70 86 L51 75 L51 53 Z" stroke="#10b981"/>
+                <path d="M70 64 L51 53 M70 64 L89 53 M70 64 L70 86" stroke="#10b981"/>
+              </g>
+            </svg>
+            <span style="font-size:52px; font-weight:700; letter-spacing:-0.04em; color:#09090b;">blockify</span>
+          </div>
+        </div>
+
+        <div id="intro-title-split">
+          <span id="split-left">Modular</span>
+          <span id="split-amp" style="margin:0 12px;">&amp;</span>
+          <span id="split-right">Unified</span>
+        </div>
+
+        <div id="split-hairline"></div>
+
+        <!-- ==================== BEAT 2: FEATURE CAROUSEL DRUM ==================== -->
+        <div id="drum-wrap">
+          <div class="drum-inner">
+            <span id="drum-pointer">▶</span>
+            <div id="drum-left-track">
+              <div class="drum-item">Scattered PDFs</div>
+              <div class="drum-item">Past Papers</div>
+              <div class="drum-item" id="drum-it-notes">Quick Notes</div>
+              <div class="drum-item" id="drum-it-viva">Vivacards</div>
+              <div class="drum-item" id="drum-it-cloze">Cloze Cards</div>
+              <div class="drum-item" id="drum-it-inf">Blockifinity</div>
+              <div class="drum-item" id="drum-it-mcqs">Practice MCQs</div>
+            </div>
+            <div class="drum-right-label">
+              <span>blockify</span>
+              <svg id="drum-mini-cube" width="22" height="22" viewBox="0 0 100 100" fill="none">
+                <g stroke="#10b981" stroke-width="7" stroke-linejoin="round"><path d="M50 10 L84 30 L84 70 L50 90 L16 70 L16 30 Z"/><path d="M50 50 L16 30 M50 50 L84 30 M50 50 L50 90"/></g>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== BEAT 3: 3 OVERLAPPING SPHERES ==================== -->
+        <div id="spheres-wrap">
+          <div class="morph-sphere" id="sph-1" style="background:radial-gradient(circle at 35% 35%, #6ee7b7, #10b981);"></div>
+          <div class="morph-sphere" id="sph-2" style="background:radial-gradient(circle at 35% 35%, #7dd3fc, #4bb8d6);"></div>
+          <div class="morph-sphere" id="sph-3" style="background:radial-gradient(circle at 35% 35%, #93c5fd, #3b82f6);"></div>
+        </div>
+
+        <!-- ==================== BEAT 4+: REAL BLOCKIFY WORKSPACE ==================== -->
+        <div id="app-workspace">
+
+          <!-- 1. REAL DASHBOARD -->
+          <div id="screen-dash">
+            <div class="real-dash-bar">
+              <div class="real-avatar">H</div>
+              <div class="real-block-pill"><span>Block V</span><span style="font-size:10px;">⌄</span></div>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            </div>
+
+            <div class="dash-content-inner">
+              <div>
+                <div style="font-size:11px; font-weight:700; color:#71717a; letter-spacing:0.06em; text-transform:uppercase;">TODAY</div>
+                <div style="font-size:28px; font-weight:700; color:#09090b; letter-spacing:-0.03em; margin-top:2px;">Hello, Doctor</div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                <div class="continue-ring">
+                  <div class="continue-inner">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                      <div style="width:30px; height:30px; border-radius:999px; background:rgba(16,185,129,0.12); color:#10b981; display:flex; align-items:center; justify-content:center;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+                      </div>
+                      <span style="font-size:11px; font-weight:600; color:#a1a1aa;">2h ago</span>
+                    </div>
+                    <div style="margin:8px 0;">
+                      <div style="font-size:14.5px; font-weight:700; color:#09090b;">Physiology</div>
+                      <div style="font-size:10px; font-weight:700; color:#71717a; letter-spacing:0.06em;">PRACTICE</div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #f4f4f5; padding-top:8px;">
+                      <div><span style="font-size:19px; font-weight:800; color:#09090b;">14</span><span style="font-size:11.5px; color:#a1a1aa; font-weight:600;">/20</span></div>
+                      <span style="color:#10b981; font-weight:800;">→</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="streak-dark">
+                  <div>
+                    <div style="font-size:10px; font-weight:700; color:#a1a1aa; letter-spacing:0.08em;">STREAK</div>
+                    <div style="display:flex; align-items:baseline; gap:5px; margin-top:2px;">
+                      <span style="font-size:26px; font-weight:700;">14</span>
+                      <span style="font-size:11.5px; color:#a1a1aa;">days</span>
+                    </div>
+                  </div>
+                  <div class="streak-matrix">
+                    <div class="streak-cell done"></div><div class="streak-cell done"></div><div class="streak-cell"></div><div class="streak-cell done"></div><div class="streak-cell done"></div><div class="streak-cell done"></div><div class="streak-cell done"></div>
+                    <div class="streak-cell done"></div><div class="streak-cell done"></div><div class="streak-cell done"></div><div class="streak-cell done"></div><div class="streak-cell"></div><div class="streak-cell done"></div><div class="streak-cell done"></div>
+                    <div class="streak-cell done"></div><div class="streak-cell done"></div><div class="streak-cell done"></div><div class="streak-cell done"></div><div class="streak-cell done"></div><div class="streak-cell done"></div><div class="streak-cell today"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">
+                <div class="dash-tile" id="dash-tile-practice">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(16,185,129,0.2)" stroke="#09090b" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+                  <h3>Practice</h3>
+                </div>
+                <div class="dash-tile">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(16,185,129,0.2)" stroke="#09090b" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                  <h3>Cards</h3>
+                </div>
+                <div class="dash-tile">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(16,185,129,0.2)" stroke="#09090b" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                  <h3>Notes</h3>
+                </div>
+                <div class="dash-tile">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(245,158,11,0.2)" stroke="#09090b" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                  <h3>One-Liners</h3>
+                </div>
+                <div class="dash-tile">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#09090b" stroke-width="2"><rect x="3" y="4.5" width="18" height="15" rx="3" fill="rgba(16,185,129,0.2)"/><path d="M7.5 10h3"/><rect x="12.5" y="8.5" width="4" height="3" rx="1"/><path d="M7.5 14.5h9"/></svg>
+                  <h3>Cloze Cards</h3>
+                </div>
+                <div class="dash-tile">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="rgba(16,185,129,0.2)" stroke="#09090b" stroke-width="2"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+                  <h3>Past Papers</h3>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. REAL 5-OPTION MCQ + REAL BLOCKIFAI SPLIT SCREEN -->
+          <div id="screen-mcq-split-wrap">
+            <div id="pane-mcq">
+              <div class="mcq-top-bar">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+                    <div>
+                      <div style="font-size:10.5px; font-weight:800; letter-spacing:0.08em; color:rgba(236,253,245,0.92);">ENR-P-005</div>
+                      <div style="font-size:14px; font-weight:700;">Insulin, Glucagon &amp; Diabetes Mellitus</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; align-items:center; gap:12px;">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <div class="mcq-dots-track">
+                    <div class="mcq-dots-base"></div>
+                    <div class="mcq-dots-fill" id="mcq-line-fill" style="width:32%;"></div>
+                    <span class="mcq-dot done"></span><span class="mcq-dot done"></span><span class="mcq-dot done"></span>
+                    <span class="mcq-dot active"></span><span class="mcq-dot"></span><span class="mcq-dot"></span>
+                    <span class="mcq-dot"></span><span class="mcq-dot"></span><span class="mcq-dot"></span><span class="mcq-dot"></span>
+                  </div>
+                  <div style="display:flex; gap:6px; background:rgba(0,0,0,0.2); padding:2px 9px; border-radius:999px; font-size:11px; font-weight:700;">
+                    <span style="color:#a7f3d0;" id="mcq-cor-cnt">3</span>
+                    <span style="color:#fecdd3;">0</span>
+                    <span style="font-family:monospace;">4/20</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mcq-body">
+                <div>
+                  <p style="font-size:16px; font-weight:600; color:#09090b; line-height:1.44;">
+                    A 24-year-old patient with polyuria and fasting glucose of 210 mg/dL starts insulin therapy. Which glucose transporter on skeletal muscle requires insulin for membrane translocation?
+                  </p>
+                  <div class="mcq-opt-list">
+                    <div class="mcq-opt-row"><span>A.</span><span>GLUT-1</span></div>
+                    <div class="mcq-opt-row"><span>B.</span><span>GLUT-2</span></div>
+                    <div class="mcq-opt-row" id="mcq-opt-c"><span>C.</span><span style="flex:1;">GLUT-4</span><span id="mcq-c-tick" style="opacity:0;">✓</span></div>
+                    <div class="mcq-opt-row"><span>D.</span><span>GLUT-5</span></div>
+                    <div class="mcq-opt-row"><span>E.</span><span>SGLT-1</span></div>
+                  </div>
+                </div>
+
+                <div style="display:flex; align-items:center; gap:8px; padding-top:8px;">
+                  <div style="width:38px; height:38px; border-radius:999px; background:#fff; border:1px solid #e4e4e7; display:flex; align-items:center; justify-content:center; font-weight:700;">‹</div>
+                  <div id="mcq-btn-check" style="flex:1; padding:11px; border-radius:999px; background:#09090b; color:#fff; font-size:13.5px; font-weight:700; text-align:center;">Check</div>
+                  <div id="mcq-post-bar" style="display:none; flex:1; align-items:center; gap:8px;">
+                    <div class="blockifai-liquid-btn" id="btn-ask-ai">
+                      <svg width="16" height="16" viewBox="0 0 100 100" fill="none"><path d="M 36 15 L 64 15 L 64 39 L 50 22 L 36 39 Z" fill="#09090b"/><path d="M 36 85 L 64 85 L 64 61 L 50 78 L 36 61 Z" fill="#09090b"/><path d="M 15 36 L 15 64 L 39 64 L 22 50 L 39 36 Z" fill="url(#iconGrad)"/><path d="M 85 36 L 85 64 L 61 64 L 78 50 L 61 36 Z" fill="url(#iconGrad)"/></svg>
+                      <span>Ask BlockifAI</span>
+                    </div>
+                    <div style="flex:1; padding:9px; border-radius:999px; background:#fff; border:1px solid #e4e4e7; font-size:12.5px; font-weight:700; text-align:center;">Explain</div>
+                    <div style="padding:9px 18px; border-radius:999px; background:linear-gradient(135deg,#10b981 65%,#3b82f6 100%); color:#fff; font-size:12.5px; font-weight:700;">Next</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Split Pane: BlockifAI Chat -->
+            <div id="pane-ai">
+              <div class="ai-top-bar">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span style="font-size:18px; font-weight:700;">‹</span>
+                  <span style="font-size:18px; font-weight:700; letter-spacing:-0.02em;">BlockifAI</span>
+                  <span style="font-size:12px; opacity:0.85;">⌄</span>
+                </div>
+                <div style="width:24px; height:24px; border-radius:999px; background:#fff; color:#10b981; font-weight:900; display:flex; align-items:center; justify-content:center;">+</div>
+              </div>
+
+              <div style="flex:1; padding:16px 18px; display:flex; flex-direction:column; gap:12px; overflow:hidden;">
+                <div id="ai-user-msg" style="align-self:flex-end; background:linear-gradient(135deg,#10b981 65%,#3b82f6 100%); color:#fff; padding:9px 14px; border-radius:18px 18px 5px 18px; font-size:13px; font-weight:600; opacity:0; transform:translateY(10px);">
+                  Why does GLUT-4 need insulin while GLUT-2 doesn't?
+                </div>
+
+                <!-- 4-Pixel Thinking Dots -->
+                <div id="ai-think-dots" style="display:none; flex-direction:column; gap:6px;">
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <svg width="14" height="14" viewBox="0 0 100 100" fill="none"><path d="M 36 15 L 64 15 L 64 39 L 50 22 L 36 39 Z" fill="#09090b"/><path d="M 36 85 L 64 85 L 64 61 L 50 78 L 36 61 Z" fill="#09090b"/><path d="M 15 36 L 15 64 L 39 64 L 22 50 L 39 36 Z" fill="url(#iconGrad)"/><path d="M 85 36 L 85 64 L 61 64 L 78 50 L 61 36 Z" fill="url(#iconGrad)"/></svg>
+                    <span style="font-size:11px; font-weight:600; color:#71717a;">BlockifAI</span>
+                  </div>
+                  <div class="px-think-grid">
+                    <span class="px-think-sq"></span><span class="px-think-sq"></span><span class="px-think-sq"></span><span class="px-think-sq"></span>
+                  </div>
+                </div>
+
+                <!-- Real Optical-Blur Emerald Word Stream -->
+                <div id="ai-reply-wrap" style="display:flex; flex-direction:column; gap:8px; opacity:0;">
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <svg width="14" height="14" viewBox="0 0 100 100" fill="none"><path d="M 36 15 L 64 15 L 64 39 L 50 22 L 36 39 Z" fill="#09090b"/><path d="M 36 85 L 64 85 L 64 61 L 50 78 L 36 61 Z" fill="#09090b"/><path d="M 15 36 L 15 64 L 39 64 L 22 50 L 39 36 Z" fill="url(#iconGrad)"/><path d="M 85 36 L 85 64 L 61 64 L 78 50 L 61 36 Z" fill="url(#iconGrad)"/></svg>
+                    <span style="font-size:11px; font-weight:600; color:#71717a;">BlockifAI</span>
+                  </div>
+                  <div id="ai-stream-words" style="font-size:13.5px; line-height:1.62; color:#27272a;"></div>
+
+                  <div id="ai-gen-wrap" style="margin-top:6px; opacity:0;">
+                    <div id="ai-gen-pill" style="display:inline-flex; padding:1.5px; border-radius:999px; background:linear-gradient(135deg,#10b981 65%,#3b82f6 100%);">
+                      <div style="background:#fff; padding:7px 14px; border-radius:999px; display:inline-flex; align-items:center; gap:7px;">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="url(#iconGrad)" stroke-width="2.3"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/></svg>
+                        <span class="brand-grad-text" style="font-size:12px; font-weight:700;">Generate Cards</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Composer Ring -->
+              <div style="padding:10px 16px 16px;">
+                <div class="ai-composer-ring">
+                  <div style="background:#fafafa; border-radius:24.5px; padding:8px 12px; display:flex; align-items:center; gap:8px;">
+                    <span style="font-size:18px; color:#18181b; padding:0 2px;">+</span>
+                    <div id="ai-input-typed" style="flex:1; font-size:14px; font-weight:500; color:#09090b; white-space:nowrap; overflow:hidden;">
+                      <span style="color:#a1a1aa;">Ask BlockifAI...</span>
+                    </div>
+                    <div id="ai-send-btn" style="width:28px; height:28px; border-radius:999px; background:#09090b; color:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800;">↑</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. REAL CLOZE CARD -->
+          <div id="screen-cloze">
+            <div style="padding:14px 26px; border-bottom:1px solid rgba(0,0,0,0.06); background:#fff; display:flex; justify-content:space-between; align-items:center;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:18px; font-weight:700;">‹</span>
+                <div>
+                  <div style="font-size:15.5px; font-weight:700; color:#09090b;">Cloze Cards <span style="font-family:monospace; font-size:10.5px; color:#10b981;">BLOCK V</span></div>
+                  <div style="font-size:11px; color:#71717a;">EnR-P-005 · Active Recall</div>
+                </div>
+              </div>
+              <span style="font-family:monospace; font-size:12px; font-weight:600; color:#71717a;">1 / 20</span>
+            </div>
+
+            <div style="flex:1; max-width:680px; width:100%; margin:0 auto; padding:26px 24px; display:flex; flex-direction:column; justify-content:space-between;">
+              <div style="background:#ffffff; border:1px solid rgba(0,0,0,0.06); border-radius:20px; padding:26px; display:flex; flex-direction:column; gap:18px; box-shadow:0 4px 18px rgba(0,0,0,0.03);">
+                <div style="display:flex; justify-content:space-between; border-bottom:1px solid #f4f4f5; padding-bottom:10px;">
+                  <span style="font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; color:#a1a1aa;">Active Recall</span>
+                  <span style="font-size:11.5px; font-weight:600; color:#059669;">Tap blank to reveal</span>
+                </div>
+                <div style="font-size:19px; line-height:1.68; font-weight:500; color:#09090b;">
+                  Insulin recruits <span id="cloze-blank" class="cloze-pill">[••••]</span> vesicles to skeletal muscle plasma membranes.
+                </div>
+                <div id="cloze-ctx" style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.22); border-radius:12px; padding:12px 14px; opacity:0; transform:translateY(6px);">
+                  <div style="font-size:10px; font-weight:700; color:#059669; text-transform:uppercase;">Clinical Context</div>
+                  <div style="font-size:13px; color:#27272a; margin-top:3px;">GLUT-2 (liver &amp; β-cells) is insulin-independent; GLUT-4 is insulin-dependent.</div>
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px;">
+                <div style="padding:11px; border-radius:12px; background:rgba(244,63,94,0.1); color:#e11d48; text-align:center; font-size:13px; font-weight:600;">Again <span style="font-size:10.5px; opacity:0.75;">&lt;1m</span></div>
+                <div style="padding:11px; border-radius:12px; background:rgba(245,158,11,0.1); color:#d97706; text-align:center; font-size:13px; font-weight:600;">Hard <span style="font-size:10.5px; opacity:0.75;">10m</span></div>
+                <div style="padding:11px; border-radius:12px; background:rgba(59,130,246,0.1); color:#2563eb; text-align:center; font-size:13px; font-weight:600;">Good <span style="font-size:10.5px; opacity:0.75;">1d</span></div>
+                <div id="cloze-easy" style="padding:11px; border-radius:12px; background:rgba(16,185,129,0.12); color:#059669; border:1px solid rgba(16,185,129,0.25); text-align:center; font-size:13px; font-weight:700;">Easy <span style="font-size:10.5px; opacity:0.75;">4d</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. REAL BLOCKIFINITY (31-PIXEL INFINITY + QUESTION STYLE CAPSULES) -->
+          <div id="screen-blockifinity">
+            <div style="display:flex; align-items:center; justify-content:center; gap:52px; padding:0 36px; width:100%;">
+              <!-- Left: Exact 31-Pixel Infinity Mark + Title -->
+              <div id="bf-inf-hero" style="display:flex; flex-direction:column; align-items:center; text-align:center; gap:14px;">
+                <div id="bf-inf-svg-wrap"></div>
+                <div>
+                  <div style="font-size:26px; font-weight:700; color:#09090b; letter-spacing:-0.03em;">Blockifinity</div>
+                  <div style="font-size:12.5px; font-weight:600; color:#10b981; margin-top:2px;">Adaptive non-repeating stream</div>
+                </div>
+              </div>
+
+              <!-- Right: Real Blockifinity Question Style Capsules -->
+              <div class="bf-inf-panel" id="bf-inf-panel">
+                <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#71717a;">Question Style</div>
+                <div class="bf-cap" id="bf-cap-1"><span>Recall &amp; Factual</span><span style="font-size:12px; opacity:0.65;">One-liners</span></div>
+                <div class="bf-cap active" id="bf-cap-2"><span>Clinical &amp; Conceptual</span><span style="font-size:12px; opacity:0.85;">Case vignettes</span></div>
+                <div class="bf-cap" id="bf-cap-3"><span>Toughest Level</span><span style="font-size:12px; opacity:0.65;">Multi-step C5</span></div>
+                <div id="bf-start-pill" style="margin-top:6px; padding:14px 24px; border-radius:999px; background:#09090b; color:#fff; font-size:14px; font-weight:700; text-align:center;">
+                  Start Blockifinity · ∞
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <svg id="ui-cursor" width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M5 3L19 12L12 14L9 21L5 3Z" fill="#09090b" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+          <div id="ui-ripple"></div>
+        </div>
+
+        <!-- ==================== BEAT 7: ARCHITECTURAL HAIRLINE GRID OUTRO ==================== -->
+        <div id="arch-grid">
+          <div class="grid-h" style="top:28%;"></div>
+          <div class="grid-h" style="top:72%;"></div>
+          <div class="grid-v" style="left:28%;"></div>
+          <div class="grid-v" style="left:72%;"></div>
+
+          <div id="grid-center-box">
+            <span id="grid-dim-tag">UHS · Block I – XV</span>
+            <div id="grid-text-1" style="font-size:32px; font-weight:600; color:#09090b; letter-spacing:-0.03em; padding:0 28px;">Built for every UHS objective.</div>
+            <div id="grid-text-2" style="position:absolute; font-size:32px; font-weight:600; color:#09090b; letter-spacing:-0.03em; opacity:0; padding:0 28px;">MCQs · Notes · Cards · BlockifAI</div>
+          </div>
+        </div>
+
+        <!-- ==================== BEAT 8: CLEAN FINAL LOGO OUTRO ==================== -->
+        <div id="final-outro">
+          <div style="display:flex; align-items:center; gap:16px;">
+            <svg width="56" height="56" viewBox="0 0 100 100" fill="none">
+              <g stroke="#09090b" stroke-width="5.8" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M50 7 L69 18 L69 40 L50 51 L31 40 L31 18 Z"/>
+                <path d="M50 29 L31 18 M50 29 L69 18 M50 29 L50 51"/>
+                <path d="M30 42 L49 53 L49 75 L30 86 L11 75 L11 53 Z" stroke="#10b981"/>
+                <path d="M30 64 L11 53 M30 64 L49 53 M30 64 L30 86" stroke="#10b981"/>
+                <path d="M70 42 L89 53 L89 75 L70 86 L51 75 L51 53 Z" stroke="#10b981"/>
+                <path d="M70 64 L51 53 M70 64 L89 53 M70 64 L70 86" stroke="#10b981"/>
+              </g>
+            </svg>
+            <span style="font-size:62px; font-weight:700; letter-spacing:-0.04em; color:#09090b;">blockify</span>
+          </div>
+          <div style="font-size:17px; font-weight:500; color:#52525b; letter-spacing:-0.01em;">modmedicalis.com/blockify</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Studio HUD -->
+  <div id="studio-hud">
+    <button id="btn-play-pause" class="hud-btn active" onclick="togglePlay()">❚❚ Pause</button>
+    <button class="hud-btn" onclick="restartAnim()">↺ Replay</button>
+    <input id="hud-scrubber" type="range" min="0" max="1000" value="0" oninput="scrubTo(this.value)" />
+    <span id="hud-time">00.0 / 00.0s</span>
+    <button id="btn-sfx" class="hud-btn" onclick="toggleSound()">🔇 Sound Off</button>
+    <button id="btn-aspect" class="hud-btn" onclick="toggleAspect()">16:9</button>
+    <button class="hud-btn" onclick="hideHudForRecord()">Hide UI</button>
+  </div>
+  <button id="hud-restore-pill" onclick="showHud()">Show Controls</button>
+
+  <script>
+    // ==================== 1. RESPONSIVE SCALING ====================
+    let isReelMode = false;
+    function fitStageToScreen() {
+      const stage = document.getElementById('stage');
+      if (!stage) return;
+      const baseW = isReelMode ? 720 : 1280;
+      const baseH = isReelMode ? 1280 : 720;
+      stage.style.transform = `scale(${Math.min(window.innerWidth / baseW, window.innerHeight / baseH)})`;
+    }
+    window.addEventListener('resize', fitStageToScreen);
+    fitStageToScreen();
+
+    // ==================== 2. BUILD EXACT 31-PIXEL INFINITY SVG ====================
+    (function buildExactInfinitySVG() {
+      const seq = [
+        {x:7,y:3},{x:6,y:2},{x:5,y:1},{x:4,y:0},{x:3,y:0},{x:2,y:0},{x:1,y:1},
+        {x:0,y:2},{x:0,y:3},{x:0,y:4},{x:1,y:5},{x:2,y:6},{x:3,y:6},{x:4,y:6},
+        {x:5,y:5},{x:6,y:4},{x:7,y:3},{x:8,y:2},{x:9,y:1},{x:10,y:0},{x:11,y:0},
+        {x:12,y:0},{x:13,y:1},{x:14,y:2},{x:14,y:3},{x:14,y:4},{x:13,y:5},{x:12,y:6},
+        {x:11,y:6},{x:10,y:6},{x:9,y:5},{x:8,y:4}
+      ];
+      const seen = new Set();
+      let rects = '', step = 0;
+      seq.forEach(pt => {
+        const k = `${pt.x},${pt.y}`;
+        if (!seen.has(k)) {
+          seen.add(k);
+          rects += `<rect x="${pt.x}" y="${pt.y}" width="1" height="1" fill="url(#infGrad)" class="px-inf-cell" style="animation-delay:${(step * 0.07).toFixed(2)}s"/>`;
+          step++;
+        }
+      });
+      const wrap = document.getElementById('bf-inf-svg-wrap');
+      if (wrap) {
+        wrap.innerHTML = `<svg viewBox="0 0 15 7" width="145" style="shape-rendering:crispEdges; overflow:visible;"><defs><linearGradient id="infGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#047857"/><stop offset="52%" stop-color="#10b981"/><stop offset="100%" stop-color="#a7f3d0"/></linearGradient></defs>${rects}</svg>`;
+      }
+    })();
+
+    // ==================== 3. BUILD BLOCKIFAI OPTICAL-BLUR EMERALD GRADIENT WORDS ====================
+    const AI_REPLY_TOKENS = [
+      { text: '1.', bold: true }, { text: 'GLUT-4', bold: true }, { text: '(Muscle', bold: false }, { text: '&', bold: false }, { text: 'Fat):', bold: true },
+      { text: 'Stored', bold: false }, { text: 'in', bold: false }, { text: 'vesicles;', bold: false },
+      { text: 'insulin', bold: false }, { text: 'triggers', bold: false }, { text: 'translocation', bold: true }, { text: 'to', bold: false }, { text: 'membranes.', bold: false, br: true },
+      { text: '2.', bold: true }, { text: 'GLUT-2', bold: true }, { text: '(Liver', bold: false }, { text: '&', bold: false }, { text: 'β-cells):', bold: true },
+      { text: 'Always', bold: false }, { text: 'on', bold: false }, { text: 'membranes', bold: false },
+      { text: '—', bold: false }, { text: 'insulin-independent.', bold: true }
+    ];
+    (function populateAiWordNodes() {
+      const box = document.getElementById('ai-stream-words');
+      if (!box) return;
+      box.innerHTML = AI_REPLY_TOKENS.map(tok =>
+        `<span class="bf-word" style="font-weight:${tok.bold ? 700 : 450};">${tok.text}</span>${tok.br ? '<br>' : ''}`
+      ).join('');
+    })();
+
+    // ==================== 4. ADAPTIVE SCENE-EVOLVING SFX & CRISP SOUND ENGINE ====================
+    let soundEnabled = false;
+    let audioCtx = null;
+    let lastPulseStep = -1;
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    // Dynamic Scene-Responsive Groove: Evolves per time window (NO constant repetitive bass!)
+    function updateAdaptiveAudio(t) {
+      if (!soundEnabled || !audioCtx) return;
+
+      // 0.0s -> 6.2s: Quiet minimalist intro & drum (NO bass loop—only crisp SFX ticks & harmonic pad)
+      if (t < 6.2) { lastPulseStep = -1; return; }
+
+      // 13.4s -> 19.2s: Filtered Quiet Bridge during BlockifAI macro typing & word reveal
+      const isQuietBridge = (t >= 13.4 && t < 19.2);
+      // 23.0s -> 28.0s: Blockifinity energetic groove (double pulse!)
+      const isInfinityPeak = (t >= 23.0 && t < 28.2);
+      // 28.2s+: Open resolving outro (bass drops out cleanly!)
+      if (t >= 28.2) { lastPulseStep = -1; return; }
+
+      const stepDur = isInfinityPeak ? 0.24 : 0.46; // Tempo energy shifts between scenes!
+      const stepIdx = Math.floor(t / stepDur);
+      if (stepIdx === lastPulseStep) return;
+      lastPulseStep = stepIdx;
+
+      const now = audioCtx.currentTime;
+      const chordProg = [65.41, 73.42, 82.41, 55.0]; // C2 -> D2 -> E2 -> A1
+      const freq = chordProg[Math.floor(stepIdx / 2) % chordProg.length];
+
+      if (isQuietBridge) {
+        // Gentle muffled heart-like sub pulse only on downbeats
+        if (stepIdx % 2 === 0) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(62, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+          g.gain.setValueAtTime(0.11, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(g); g.connect(audioCtx.destination);
+          osc.start(now); osc.stop(now + 0.24);
+        }
+        return;
+      }
+
+      // Main Soft Sub-Pulse + Brushed Click
+      const kick = audioCtx.createOscillator();
+      const kg = audioCtx.createGain();
+      kick.type = 'sine';
+      kick.frequency.setValueAtTime(isInfinityPeak ? 98 : 84, now);
+      kick.frequency.exponentialRampToValueAtTime(40, now + 0.13);
+      kg.gain.setValueAtTime(stepIdx % 2 === 0 ? 0.22 : 0.12, now);
+      kg.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      kick.connect(kg); kg.connect(audioCtx.destination);
+      kick.start(now); kick.stop(now + 0.26);
+
+      if (stepIdx % 2 === 0) {
+        const sub = audioCtx.createOscillator();
+        const flt = audioCtx.createBiquadFilter();
+        const sg = audioCtx.createGain();
+        sub.type = 'triangle';
+        sub.frequency.setValueAtTime(freq, now);
+        flt.type = 'lowpass'; flt.frequency.setValueAtTime(isInfinityPeak ? 185 : 135, now);
+        sg.gain.setValueAtTime(0.11, now);
+        sg.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        sub.connect(flt); flt.connect(sg); sg.connect(audioCtx.destination);
+        sub.start(now); sub.stop(now + 0.38);
+      } else {
+        // Soft crisp wood-rim brushed tap
+        const len = Math.floor(audioCtx.sampleRate * 0.028);
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.2));
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(2600, now);
+        const ng = audioCtx.createGain(); ng.gain.setValueAtTime(0.06, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+        src.connect(bp); bp.connect(ng); ng.connect(audioCtx.destination);
+        src.start(now);
+      }
+    }
+
+    function playCrispTick(freq = 1200, vol = 0.08) {
+      if (!soundEnabled || !audioCtx) return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.52, t + 0.022);
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.028);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.032);
+    }
+
+    function playSoftTap() {
+      if (!soundEnabled || !audioCtx) return;
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(780, t);
+      osc.frequency.exponentialRampToValueAtTime(220, t + 0.05);
+      g.gain.setValueAtTime(0.15, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t + 0.06);
+    }
+
+    function playAirWhoosh(dur = 0.32) {
+      if (!soundEnabled || !audioCtx) return;
+      const t = audioCtx.currentTime;
+      const len = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(160, t);
+      lp.frequency.exponentialRampToValueAtTime(1050, t + dur * 0.45);
+      lp.frequency.exponentialRampToValueAtTime(200, t + dur);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.005, t);
+      g.gain.linearRampToValueAtTime(0.11, t + dur * 0.42);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      src.connect(lp); lp.connect(g); g.connect(audioCtx.destination);
+      src.start(t);
+    }
+
+    function playGlassChord(freqs, dur = 0.45) {
+      if (!soundEnabled || !audioCtx) return;
+      const t = audioCtx.currentTime;
+      freqs.forEach((f, idx) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, t + idx * 0.045);
+        g.gain.setValueAtTime(0.055, t + idx * 0.045);
+        g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.045 + dur);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(t + idx * 0.045); osc.stop(t + idx * 0.045 + dur + 0.03);
+      });
+    }
+
+    window.enableAudio = function() {
+      if (!soundEnabled) toggleSound();
+      document.getElementById('sound-nudge')?.classList.add('gone');
+    };
+
+    window.toggleSound = function() {
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('btn-sfx');
+      if (soundEnabled) {
+        ensureAudio();
+        document.getElementById('sound-nudge')?.classList.add('gone');
+        btn.innerText = '🔊 Sound On';
+        btn.classList.add('active');
+      } else {
+        btn.innerText = '🔇 Sound Off';
+        btn.classList.remove('active');
+      }
+    };
+
+    // ==================== 5. MASTER CONTINUOUS MORPH & PAN TIMELINE ====================
+    const tl = gsap.timeline({
+      repeat: -1,
+      repeatDelay: 1.0,
+      onUpdate: () => {
+        const dur = tl.duration() || 1;
+        const t = tl.time();
+        const scrub = document.getElementById('hud-scrubber');
+        const timeEl = document.getElementById('hud-time');
+        if (scrub) scrub.value = Math.round((t / dur) * 1000);
+        if (timeEl) timeEl.innerText = `${t.toFixed(1)} / ${dur.toFixed(1)}s`;
+        if (!tl.paused()) updateAdaptiveAudio(t);
+      }
+    });
+
+    // Clean Reset
+    tl.set('#bg-wash', { opacity: 0 })
+      .set('#cam', { scale: 1, x: 0, y: 0, rotateX: 0, rotateY: 0 })
+      .set('#intro-logo-wrap', { opacity: 1, scale: 1 })
+      .set('#intro-wordmark', { opacity: 1, scale: 1 })
+      .set('#intro-title-split', { opacity: 0, scale: 0.96 })
+      .set(['#split-left', '#split-amp', '#split-right'], { x: 0, scale: 1, opacity: 1 })
+      .set('#split-hairline', { width: 0, opacity: 1 })
+      .set('#drum-wrap', { opacity: 0 })
+      .set('#drum-left-track', { y: 120 })
+      .set('#spheres-wrap', { opacity: 0, scale: 1 })
+      .set('#sph-1', { x: 0, y: 0, scale: 0.35, opacity: 1 })
+      .set(['#sph-2', '#sph-3'], { x: 0, y: 0, scale: 0.35, opacity: 0 })
+      .set('#app-workspace', { opacity: 0, scale: 0.92, y: 24, width: () => isReelMode ? 640 : 1040, height: () => isReelMode ? 940 : 590, borderRadius: 20 })
+      .set('#screen-dash', { opacity: 1, scale: 1 })
+      .set('#dash-tile-practice', { scale: 1, background: '#fafafa', borderColor: '#ededf0' })
+      .set('#screen-mcq-split-wrap', { opacity: 0, scale: 0.85 })
+      .set('#pane-mcq', { width: '100%', height: '100%' })
+      .set('#pane-ai', { width: () => isReelMode ? '100%' : '0%', height: () => isReelMode ? '0%' : '100%', opacity: 0 })
+      .set('#mcq-opt-c', { className: 'mcq-opt-row' })
+      .set('#mcq-c-tick', { opacity: 0 })
+      .set('#mcq-line-fill', { width: '32%' })
+      .set('#mcq-btn-check', { display: 'block', scale: 1 })
+      .set('#mcq-post-bar', { display: 'none' })
+      .set('#ai-input-typed', { innerHTML: '<span style="color:#a1a1aa;">Ask BlockifAI...</span>' })
+      .set('#ai-user-msg', { opacity: 0, y: 10 })
+      .set('#ai-think-dots', { display: 'none' })
+      .set('#ai-reply-wrap', { opacity: 0 })
+      .set('#ai-gen-wrap', { opacity: 0 })
+      .set('.bf-word', { opacity: 0, color: 'transparent', textShadow: '0 0 11px rgba(16, 185, 129, 0.95), 3px 0 6px rgba(110, 231, 183, 0.75)', backgroundImage: 'radial-gradient(rgba(16, 185, 129, 0.35) 1.2px, transparent 1.2px)' })
+      .set('#screen-cloze', { opacity: 0, scale: 0.9 })
+      .set('#cloze-blank', { className: 'cloze-pill', textContent: '[••••]' })
+      .set('#cloze-ctx', { opacity: 0, y: 6 })
+      .set('#cloze-easy', { scale: 1, background: 'rgba(16,185,129,0.12)', color: '#059669' })
+      .set('#screen-blockifinity', { opacity: 0, scale: 0.94 })
+      .set('#bf-inf-hero', { x: 0, scale: 1 })
+      .set('#bf-inf-panel', { opacity: 0, x: 40 })
+      .set('#bf-cap-2', { className: 'bf-cap active' })
+      .set('#bf-cap-3', { className: 'bf-cap' })
+      .set('#bf-start-pill', { scale: 1 })
+      .set('#arch-grid', { opacity: 0, scale: 1 })
+      .set('#grid-center-box', { width: 560, height: 320 })
+      .set('#grid-text-1', { opacity: 1 })
+      .set('#grid-text-2', { opacity: 0 })
+      .set('#final-outro', { opacity: 0, scale: 0.94 })
+      .set('#ui-cursor', { opacity: 0, left: 480, top: 520 })
+      .set('#ui-ripple', { opacity: 0, scale: 0.2 });
+
+    // ==================== BEAT 1 (0.0s -> 2.7s): LOGO -> CLEAN TITLE SPLIT (FIXED &) ====================
+    tl.fromTo('#intro-wordmark', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.5, ease: 'power3.out' }, 0.1)
+      .call(() => playAirWhoosh(0.32), null, 1.1)
+      .to('#intro-wordmark', { opacity: 0, scale: 0.85, duration: 0.28, ease: 'power2.in' }, 1.1)
+      .to('#intro-title-split', { opacity: 1, scale: 1, duration: 0.38, ease: 'power3.out' }, 1.28)
+      // Fixed: "&" shrinks cleanly to 0 opacity while "Modular" & "Unified" part along the hairline!
+      .to('#split-amp', { opacity: 0, scale: 0.4, duration: 0.24, ease: 'power2.in' }, 2.02)
+      .to('#split-left', { x: -240, opacity: 0, duration: 0.5, ease: 'expo.inOut' }, 2.02)
+      .to('#split-right', { x: 240, opacity: 0, duration: 0.5, ease: 'expo.inOut' }, 2.02)
+      .to('#split-hairline', { width: () => isReelMode ? 580 : 920, duration: 0.52, ease: 'expo.inOut' }, 2.02)
+      .set('#intro-title-split', { opacity: 0 }, 2.55);
+
+    // ==================== BEAT 2 (2.4s -> 5.7s): FEATURE DRUM -> 3 SPHERES MORPH ====================
+    tl.to('#drum-wrap', { opacity: 1, duration: 0.32 }, 2.4)
+      .call(() => { playCrispTick(1040); document.getElementById('drum-it-notes').classList.add('active'); }, null, 2.7)
+      .to('#drum-left-track', { y: 60, duration: 0.5, ease: 'power2.inOut' }, 2.65)
+      .call(() => { playCrispTick(1120); document.getElementById('drum-it-notes').classList.remove('active'); document.getElementById('drum-it-cloze').classList.add('active'); }, null, 3.25)
+      .to('#drum-left-track', { y: -56, duration: 0.5, ease: 'power2.inOut' }, 3.2)
+      .call(() => { playCrispTick(1220); document.getElementById('drum-it-cloze').classList.remove('active'); document.getElementById('drum-it-inf').classList.add('active'); }, null, 3.8)
+      .to('#drum-left-track', { y: -114, duration: 0.48, ease: 'power2.inOut' }, 3.75)
+      .call(() => { playCrispTick(1340); document.getElementById('drum-it-inf').classList.remove('active'); document.getElementById('drum-it-mcqs').classList.add('active'); }, null, 4.35)
+      .to('#drum-left-track', { y: -172, duration: 0.5, ease: 'expo.out' }, 4.3)
+      // Morph: Drum hairline collapses -> 3 spheres bloom
+      .call(() => playAirWhoosh(0.38), null, 5.1)
+      .to(['#drum-wrap', '#split-hairline'], { opacity: 0, duration: 0.3 }, 5.1)
+      .to('#spheres-wrap', { opacity: 1, duration: 0.25 }, 5.1)
+      .to('#sph-1', { scale: 1, x: -52, y: 22, duration: 0.6, ease: 'expo.out' }, 5.15)
+      .to('#sph-2', { opacity: 0.85, scale: 1, x: 0, y: -40, duration: 0.6, ease: 'expo.out' }, 5.22)
+      .to('#sph-3', { opacity: 0.85, scale: 1, x: 52, y: 22, duration: 0.6, ease: 'expo.out' }, 5.3)
+      .call(() => playGlassChord([523.25, 659.25, 783.99]), null, 5.35);
+
+    // ==================== BEAT 3 (6.2s -> 10.6s): SPHERES -> REAL DASHBOARD -> PRACTICE TILE ====================
+    tl.call(() => playAirWhoosh(0.4), null, 6.2)
+      .to('#bg-wash', { opacity: 1, duration: 0.55 }, 6.2)
+      .to(['#sph-1', '#sph-2', '#sph-3'], { x: 0, y: -245, scale: 0.22, opacity: 0, duration: 0.5, ease: 'expo.in' }, 6.2)
+      .to('#app-workspace', { opacity: 1, scale: 1, y: 0, duration: 0.6, ease: 'expo.out' }, 6.45)
+      .set('#ui-cursor', { opacity: 1, left: 680, top: 500 }, 7.3)
+      .to('#ui-cursor', { left: 260, top: 435, duration: 0.8, ease: 'power3.inOut' }, 7.35)
+      .to('#cam', { scale: 1.08, x: 85, y: -60, duration: 0.85, ease: 'power2.inOut' }, 7.4)
+      .call(() => playSoftTap(), null, 8.2)
+      .to('#dash-tile-practice', { scale: 0.95, background: '#ecfdf5', borderColor: '#10b981', duration: 0.14, yoyo: true, repeat: 1 }, 8.2)
+      .set('#ui-ripple', { left: 260, top: 435, opacity: 1, scale: 0.2 }, 8.2)
+      .to('#ui-ripple', { scale: 1.5, opacity: 0, duration: 0.38 }, 8.2)
+      // Morph into 5-Option MCQ Screen
+      .call(() => playAirWhoosh(0.36), null, 8.5)
+      .to('#screen-dash', { opacity: 0, scale: 1.14, duration: 0.38, ease: 'expo.in' }, 8.5)
+      .to('#screen-mcq-split-wrap', { opacity: 1, scale: 1, duration: 0.48, ease: 'expo.out' }, 8.6)
+      .to('#cam', { scale: 1, x: 0, y: 0, duration: 0.55, ease: 'power3.out' }, 8.6);
+
+    // ==================== BEAT 4 (9.3s -> 13.8s): 5-OPTION MCQ -> SPLIT AI ====================
+    tl.to('#ui-cursor', { left: 320, top: 340, duration: 0.65, ease: 'power3.inOut' }, 9.35)
+      .call(() => playSoftTap(), null, 10.05)
+      .set('#mcq-opt-c', { className: 'mcq-opt-row selected' }, 10.05)
+      .set('#ui-ripple', { left: 320, top: 340, opacity: 1, scale: 0.2 }, 10.05)
+      .to('#ui-ripple', { scale: 1.4, opacity: 0, duration: 0.35 }, 10.05)
+      .to('#ui-cursor', { left: 530, top: 545, duration: 0.5, ease: 'power3.inOut' }, 10.35)
+      .call(() => { playSoftTap(); playGlassChord([523.25, 659.25, 783.99]); }, null, 10.9)
+      .set('#mcq-btn-check', { display: 'none' }, 10.95)
+      .set('#mcq-post-bar', { display: 'flex' }, 10.95)
+      .set('#mcq-opt-c', { className: 'mcq-opt-row correct' }, 10.95)
+      .to('#mcq-c-tick', { opacity: 1, duration: 0.2 }, 10.95)
+      .to('#mcq-line-fill', { width: '42%', duration: 0.4 }, 10.95)
+      .call(() => { document.getElementById('mcq-cor-cnt').innerText = '4'; }, null, 10.95)
+      // Tap Ask BlockifAI -> Slide into Real Split Screen
+      .to('#ui-cursor', { left: 165, top: 545, duration: 0.7, ease: 'power3.inOut' }, 11.65)
+      .call(() => playSoftTap(), null, 12.4)
+      .to('#btn-ask-ai', { scale: 0.93, duration: 0.12, yoyo: true, repeat: 1 }, 12.4)
+      .set('#ui-ripple', { left: 165, top: 545, opacity: 1, scale: 0.2 }, 12.4)
+      .to('#ui-ripple', { scale: 1.4, opacity: 0, duration: 0.36 }, 12.4)
+      .call(() => playAirWhoosh(0.38), null, 12.6)
+      .to('#pane-mcq', { width: () => isReelMode ? '100%' : '55%', height: () => isReelMode ? '52%' : '100%', duration: 0.6, ease: 'expo.inOut' }, 12.6)
+      .to('#pane-ai', { width: () => isReelMode ? '100%' : '45%', height: () => isReelMode ? '48%' : '100%', opacity: 1, duration: 0.6, ease: 'expo.inOut' }, 12.6);
+
+    // ==================== BEAT 5 (13.4s -> 19.8s): MACRO PAN ON TYPED LETTERS + REAL EMERALD BLUR GRADIENT STREAM ====================
+    tl.set('#ui-cursor', { opacity: 0 }, 13.3)
+      .to('#cam', {
+        scale: () => isReelMode ? 1.65 : 2.15,
+        x: () => isReelMode ? 140 : -340,
+        y: () => isReelMode ? -410 : -430,
+        duration: 0.65,
+        ease: 'expo.out'
+      }, 13.35);
+
+    (function buildTypedPan() {
+      const txt = "Why does GLUT-4 need insulin?";
+      const p = { n: 0 };
+      let prev = 0;
+      tl.to(p, {
+        n: txt.length, duration: 1.7, ease: 'none',
+        onUpdate: () => {
+          const cur = Math.floor(p.n);
+          if (cur > prev) { prev = cur; if (cur % 2 === 0) playCrispTick(1320, 0.06); }
+          const el = document.getElementById('ai-input-typed');
+          if (el) el.innerHTML = txt.slice(0, cur) + '<span class="caret"></span>';
+        }
+      }, 13.95)
+      .to('#cam', { x: () => isReelMode ? -140 : -710, duration: 1.75, ease: 'power1.inOut' }, 13.95);
+    })();
+
+    // Send -> Thinking Dots -> Real BlockifAI Optical-Blur Emerald Gradient Word Reveal + Camera Follow!
+    tl.call(() => { playSoftTap(); playAirWhoosh(0.36); }, null, 15.75)
+      .to('#ai-send-btn', { scale: 0.85, duration: 0.1, yoyo: true, repeat: 1 }, 15.75)
+      .set('#ai-input-typed', { innerHTML: '<span style="color:#a1a1aa;">Ask BlockifAI...</span>' }, 15.82)
+      // Pull camera cleanly onto the AI response pane while user msg & thinking dots appear
+      .to('#cam', {
+        scale: () => isReelMode ? 1.28 : 1.48,
+        x: () => isReelMode ? 0 : -410,
+        y: () => isReelMode ? -180 : 120,
+        duration: 0.65,
+        ease: 'expo.out'
+      }, 15.82)
+      .to('#ai-user-msg', { opacity: 1, y: 0, duration: 0.32, ease: 'back.out(1.2)' }, 15.9)
+      .set('#ai-think-dots', { display: 'flex' }, 16.05)
+      .set('#ai-think-dots', { display: 'none' }, 16.6)
+      .to('#ai-reply-wrap', { opacity: 1, duration: 0.15 }, 16.6)
+      // REAL BLOCKIFAI OPTICAL-BLUR EMERALD GRADIENT KEYFRAME SEQUENCE (Driven by GSAP!)
+      .call(() => playGlassChord([587.33, 739.99, 880], 0.55), null, 16.6)
+      .to('.bf-word', {
+        keyframes: [
+          { opacity: 0, color: 'transparent', textShadow: '0 0 11px rgba(16, 185, 129, 0.95), 3px 0 6px rgba(110, 231, 183, 0.75)', backgroundImage: 'radial-gradient(rgba(16, 185, 129, 0.35) 1.2px, transparent 1.2px)', duration: 0.01 },
+          { opacity: 1, color: '#10b981', textShadow: '0 0 6px rgba(110, 231, 183, 0.65)', backgroundImage: 'radial-gradient(rgba(110, 231, 183, 0.18) 1px, transparent 1px)', duration: 0.16 },
+          { opacity: 1, color: '#27272a', textShadow: 'none', backgroundImage: 'none', duration: 0.18 }
+        ],
+        stagger: {
+          each: 0.055,
+          onStart: () => { if (Math.random() > 0.55) playCrispTick(1480, 0.035); }
+        }
+      }, 16.65)
+      // Camera gently pans down along the glowing emerald gradient wave as words materialize!
+      .to('#cam', {
+        y: () => isReelMode ? -260 : -20,
+        scale: () => isReelMode ? 1.18 : 1.35,
+        duration: 1.5,
+        ease: 'power1.inOut'
+      }, 16.75)
+      .to('#ai-gen-wrap', { opacity: 1, duration: 0.35, ease: 'back.out(1.2)' }, 18.1)
+      // Zoom smoothly back to full workspace and tap Generate Cards
+      .to('#cam', { scale: 1, x: 0, y: 0, duration: 0.6, ease: 'power2.inOut' }, 18.35)
+      .set('#ui-cursor', { opacity: 1, left: 860, top: 490 }, 18.4)
+      .to('#ui-cursor', { left: 685, top: 380, duration: 0.6, ease: 'power3.inOut' }, 18.45)
+      .call(() => playSoftTap(), null, 19.1)
+      .to('#ai-gen-pill', { scale: 0.92, duration: 0.12, yoyo: true, repeat: 1 }, 19.1)
+      .set('#ui-ripple', { left: 685, top: 380, opacity: 1, scale: 0.2 }, 19.1)
+      .to('#ui-ripple', { scale: 1.4, opacity: 0, duration: 0.35 }, 19.1);
+
+    // ==================== BEAT 6 (19.3s -> 23.2s): GENERATE CARDS -> CLOZE CARD ====================
+    tl.call(() => playAirWhoosh(0.35), null, 19.35)
+      .to('#screen-mcq-split-wrap', { opacity: 0, scale: 0.94, duration: 0.32, ease: 'power2.in' }, 19.35)
+      .to('#screen-cloze', { opacity: 1, scale: 1, duration: 0.45, ease: 'expo.out' }, 19.45)
+      .to('#ui-cursor', { left: 375, top: 210, duration: 0.65, ease: 'power3.inOut' }, 20.0)
+      .call(() => { playSoftTap(); playGlassChord([659.25, 783.99, 987.77]); }, null, 20.7)
+      .set('#cloze-blank', { className: 'cloze-pill revealed', textContent: 'GLUT-4' }, 20.7)
+      .set('#ui-ripple', { left: 375, top: 210, opacity: 1, scale: 0.2 }, 20.7)
+      .to('#ui-ripple', { scale: 1.4, opacity: 0, duration: 0.35 }, 20.7)
+      .to('#cloze-ctx', { opacity: 1, y: 0, duration: 0.38, ease: 'back.out(1.2)' }, 20.8)
+      .to('#ui-cursor', { left: 775, top: 515, duration: 0.55, ease: 'power3.inOut' }, 21.7)
+      .call(() => playSoftTap(), null, 22.3)
+      .to('#cloze-easy', { scale: 0.94, background: '#10b981', color: '#fff', duration: 0.14 }, 22.3)
+      .set('#ui-cursor', { opacity: 0 }, 22.55);
+
+    // ==================== BEAT 7 (22.7s -> 27.6s): MORPH INTO BLOCKIFINITY + PAN ====================
+    // Cloze card folds smoothly into the 31-pixel Emerald Infinity mark -> pans right to reveal Question Styles!
+    tl.call(() => playAirWhoosh(0.42), null, 22.7)
+      .to('#screen-cloze', { opacity: 0, scale: 0.86, duration: 0.38, ease: 'expo.in' }, 22.7)
+      .to('#screen-blockifinity', { opacity: 1, scale: 1, duration: 0.45, ease: 'expo.out' }, 22.85)
+      // Camera zooms in on the 31-pixel Infinity mark first, then smoothly pans right across the Question Style capsules!
+      .fromTo('#bf-inf-hero', { x: 220, scale: 1.25 }, { x: 0, scale: 1, duration: 0.75, ease: 'expo.inOut' }, 23.45)
+      .to('#bf-inf-panel', { opacity: 1, x: 0, duration: 0.6, ease: 'expo.out' }, 23.65)
+      // Camera pans gently over Question Style capsules while cursor switches Clinical -> Toughest Level!
+      .to('#cam', { scale: () => isReelMode ? 1.15 : 1.32, x: () => isReelMode ? 0 : -260, y: 0, duration: 0.8, ease: 'power2.inOut' }, 24.35)
+      .set('#ui-cursor', { opacity: 1, left: 730, top: 300 }, 24.5)
+      .to('#ui-cursor', { left: 745, top: 360, duration: 0.55, ease: 'power3.inOut' }, 24.6)
+      .call(() => { playSoftTap(); playGlassChord([523.25, 659.25, 783.99, 1046.5]); }, null, 25.2)
+      .set('#bf-cap-2', { className: 'bf-cap' }, 25.2)
+      .set('#bf-cap-3', { className: 'bf-cap active' }, 25.2)
+      .set('#ui-ripple', { left: 745, top: 360, opacity: 1, scale: 0.2 }, 25.2)
+      .to('#ui-ripple', { scale: 1.4, opacity: 0, duration: 0.35 }, 25.2)
+      .to('#ui-cursor', { left: 745, top: 430, duration: 0.45, ease: 'power3.inOut' }, 25.75)
+      .call(() => playSoftTap(), null, 26.25)
+      .to('#bf-start-pill', { scale: 0.95, background: '#10b981', duration: 0.14, yoyo: true, repeat: 1 }, 26.25)
+      .set('#ui-cursor', { opacity: 0 }, 26.55);
+
+    // ==================== BEAT 8 (26.7s -> 31.8s): ARCHITECTURAL GRID -> FINAL LOGO ====================
+    tl.call(() => playAirWhoosh(0.42), null, 26.7)
+      .to('#cam', { scale: 1, x: 0, y: 0, duration: 0.55, ease: 'expo.inOut' }, 26.7)
+      .to('#app-workspace', { width: 560, height: 320, borderRadius: 0, opacity: 0, duration: 0.52, ease: 'expo.inOut' }, 26.7)
+      .to('#arch-grid', { opacity: 1, duration: 0.35 }, 26.95)
+      .to('#grid-center-box', { width: () => isReelMode ? 520 : 720, height: 360, duration: 0.8, ease: 'power2.inOut' }, 27.2)
+      .to('#grid-text-1', { opacity: 0, duration: 0.25 }, 28.2)
+      .to('#grid-text-2', { opacity: 1, duration: 0.3 }, 28.4)
+      .call(() => playGlassChord([440, 554.37, 659.25, 880], 0.75), null, 29.45)
+      .to('#arch-grid', { opacity: 0, scale: 0.9, duration: 0.36, ease: 'power2.in' }, 29.4)
+      .to('#final-outro', { opacity: 1, scale: 1, duration: 0.55, ease: 'expo.out' }, 29.55)
+      .to('#final-outro', { opacity: 0, duration: 0.4 }, 31.8);
+
+    // ==================== 6. STUDIO CONTROLS ====================
+    window.togglePlay = function() {
+      const btn = document.getElementById('btn-play-pause');
+      if (tl.paused()) { tl.play(); btn.innerText = '❚❚ Pause'; btn.classList.add('active'); }
+      else { tl.pause(); btn.innerText = '▶ Play'; btn.classList.remove('active'); }
+    };
+    window.restartAnim = function() {
+      lastPulseStep = -1; tl.restart();
+      const btn = document.getElementById('btn-play-pause');
+      btn.innerText = '❚❚ Pause'; btn.classList.add('active');
+    };
+    window.scrubTo = function(val) {
+      lastPulseStep = -1;
+      tl.seek((Number(val) / 1000) * tl.duration(), false);
+    };
+    window.toggleAspect = function() {
+      isReelMode = !isReelMode;
+      document.body.classList.toggle('reel-mode', isReelMode);
+      document.getElementById('btn-aspect').innerText = isReelMode ? '9:16 Reel' : '16:9';
+      fitStageToScreen();
+      tl.invalidate().seek(tl.time(), false);
+    };
+    window.hideHudForRecord = function() {
+      document.getElementById('studio-hud').classList.add('hud-hidden');
+      document.getElementById('sound-nudge')?.classList.add('gone');
+      document.getElementById('hud-restore-pill').classList.add('show');
+    };
+    window.showHud = function() {
+      document.getElementById('studio-hud').classList.remove('hud-hidden');
+      document.getElementById('hud-restore-pill').classList.remove('show');
+    };
+  </script>
+</body>
+</html>
