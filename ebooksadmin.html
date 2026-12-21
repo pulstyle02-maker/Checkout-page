@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-50 text-slate-900">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <title>ModMedicalis — Book &amp; Portal Admin</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { display: ['"Barlow Condensed"', 'sans-serif'], sans: ['Manrope', 'sans-serif'] },
+          colors: { brand: { red: '#EF4444', slate: '#0F172A' } }
+        }
+      }
+    };
+  </script>
+  <style>
+    .field-label { display: block; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #64748B; margin-bottom: 0.35rem; }
+    .field-input { width: 100%; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; padding: 0.65rem 0.85rem; font-size: 0.85rem; font-weight: 600; color: #0F172A; outline: none; transition: border-color 0.15s, box-shadow 0.15s; }
+    .field-input:focus { background: #FFF; border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-full font-sans antialiased">
+
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <section id="view-login" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-100 via-white to-red-50/40">
+    <div class="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-7 sm:p-9 shadow-xl">
+      <div class="text-center mb-7">
+        <img src="https://i.imgur.com/wliwntu.png" alt="ModMedicalis" class="h-12 mx-auto mb-4">
+        <span class="inline-block px-3 py-1 bg-slate-900 text-white rounded-full text-[10px] font-black uppercase tracking-widest mb-2">Restricted Admin</span>
+        <h1 class="font-display font-black text-4xl uppercase text-brand-slate leading-none">Portal Manager</h1>
+        <p class="text-xs text-slate-500 font-medium mt-2">Sign in with your authorized admin email to manage books &amp; URLs.</p>
+      </div>
+
+      <div id="login-alert" class="hidden mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-bold"></div>
+
+      <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div>
+          <label class="field-label">Admin Email</label>
+          <input type="email" id="login-email" required autocomplete="email" placeholder="modmedicalis@gmail.com" class="field-input">
+        </div>
+        <div>
+          <label class="field-label">Password</label>
+          <div class="relative">
+            <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" class="field-input pr-16">
+            <button type="button" onclick="togglePw()" id="pw-toggle" class="absolute right-3 top-2.5 text-[11px] font-extrabold text-slate-400 hover:text-slate-700 uppercase">Show</button>
+          </div>
+        </div>
+        <button type="submit" id="btn-login" class="w-full bg-brand-slate hover:bg-brand-red text-white font-black py-3.5 rounded-xl text-xs uppercase tracking-widest transition-colors shadow-md">Sign In to Admin</button>
+        <div class="text-center">
+          <button type="button" onclick="handleForgotPw()" class="text-[11px] font-bold text-blue-600 hover:underline">Forgot password?</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== ADMIN DASHBOARD ==================== -->
+  <section id="view-dashboard" class="hidden min-h-screen flex flex-col">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <img src="https://i.imgur.com/wliwntu.png" alt="ModMedicalis" class="h-9 object-contain">
+          <div class="border-l border-slate-200 pl-3">
+            <div class="flex items-center gap-2">
+              <span class="font-display font-black text-xl uppercase leading-none">Book Admin</span>
+              <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase px-2 py-0.5 rounded-full">Admin Only</span>
+            </div>
+            <p id="admin-email-badge" class="text-[11px] font-bold text-slate-400 truncate max-w-[200px] sm:max-w-xs"></p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="switchTab('books')" id="tab-books" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-brand-slate text-white">Books &amp; URLs</button>
+          <button type="button" onclick="switchTab('access')" id="tab-access" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200">Student Access</button>
+          <button type="button" onclick="handleLogout()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-red-50 text-red-600 hover:bg-red-100">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+      <!-- TAB 1: BOOKS & URLS -->
+      <div id="panel-books">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div>
+            <h1 class="font-display font-black text-3xl sm:text-4xl uppercase leading-none">Manage Books &amp; E-Book URLs</h1>
+            <p class="text-xs sm:text-sm text-slate-500 font-medium mt-1">Changes save directly to Firestore and update both your storefront and E-Book portal immediately.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="loadBooks()" class="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl text-xs font-extrabold">Refresh</button>
+            <button type="button" onclick="openBookModal(null)" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-sm">+ Add New Book</button>
+          </div>
+        </div>
+
+        <!-- Seed Block 1 helper (only shown if missing from Firestore) -->
+        <div id="seed-block1-banner" class="hidden mb-6 bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-black text-amber-900 uppercase tracking-wider">Block 1 isn't stored in Firestore yet</p>
+            <p class="text-xs text-amber-800 font-medium mt-0.5">Save the built-in <strong>Mind Your Minors Block 1</strong> (Rs. 300, 40-page PDF.js URL) into Firestore so you can edit its cover or URL anytime.</p>
+          </div>
+          <button type="button" onclick="seedBlock1()" class="shrink-0 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black uppercase">Save Block 1 to Firestore</button>
+        </div>
+
+        <!-- Search & Filter -->
+        <div class="mb-5 flex flex-col sm:flex-row gap-3">
+          <input type="text" id="books-search" oninput="renderBooksGrid()" placeholder="Search books by title, ID, or URL..." class="field-input sm:max-w-sm !bg-white">
+          <select id="books-filter" onchange="renderBooksGrid()" class="field-input sm:w-48 !bg-white">
+            <option value="ALL">All Formats</option>
+            <option value="ebook_only">E-Book Only</option>
+            <option value="both">Printed + E-Book</option>
+            <option value="physical_only">Printed Only</option>
+          </select>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+          <div class="bg-white border border-slate-200 rounded-2xl p-4"><span class="text-[10px] font-extrabold uppercase text-slate-400">Total Books</span><div id="stat-total" class="text-2xl font-black mt-0.5">0</div></div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4"><span class="text-[10px] font-extrabold uppercase text-slate-400">With PDF URL</span><div id="stat-pdf" class="text-2xl font-black text-blue-600 mt-0.5">0</div></div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4"><span class="text-[10px] font-extrabold uppercase text-slate-400">Multi-Section</span><div id="stat-multi" class="text-2xl font-black text-indigo-600 mt-0.5">0</div></div>
+          <div class="bg-white border border-slate-200 rounded-2xl p-4"><span class="text-[10px] font-extrabold uppercase text-slate-400">Missing PDF URL</span><div id="stat-missing" class="text-2xl font-black text-amber-600 mt-0.5">0</div></div>
+        </div>
+
+        <!-- Books Grid -->
+        <div id="books-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          <div class="col-span-full text-center py-12 text-slate-400 font-bold text-sm">Loading books...</div>
+        </div>
+      </div>
+
+      <!-- TAB 2: MANUAL STUDENT LIBRARY ACCESS -->
+      <div id="panel-access" class="hidden">
+        <div class="mb-6">
+          <h1 class="font-display font-black text-3xl sm:text-4xl uppercase leading-none">Student E-Book Access</h1>
+          <p class="text-xs sm:text-sm text-slate-500 font-medium mt-1">Look up any registered student by email to grant or revoke e-books directly in their portal.</p>
+        </div>
+
+        <form onsubmit="lookupStudent(event)" class="bg-white border border-slate-200 rounded-2xl p-5 mb-6 flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+          <div class="flex-1">
+            <label class="field-label">Student Email Address</label>
+            <input type="email" id="student-search-email" required placeholder="student@email.com" class="field-input">
+          </div>
+          <button type="submit" id="btn-lookup" class="px-6 py-2.5 bg-brand-slate hover:bg-blue-600 text-white rounded-xl text-xs font-black uppercase tracking-wider shrink-0">Find Student</button>
+        </form>
+
+        <div id="student-result-area"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ==================== QUICK EDIT URL MODAL ==================== -->
+  <div id="modal-quick-url" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-lg p-6 shadow-2xl border border-slate-200">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-widest text-blue-600">Quick URL Editor</span>
+          <h2 id="qu-book-name" class="font-display font-black text-2xl uppercase text-brand-slate">Book Title</h2>
+        </div>
+        <button type="button" onclick="closeQuickUrlModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+      </div>
+      <form onsubmit="saveQuickUrl(event)" class="space-y-4">
+        <input type="hidden" id="qu-book-id">
+        <div>
+          <label class="field-label">Primary PDF / E-Book URL</label>
+          <input type="url" id="qu-pdf-url" placeholder="https://.../your-book.pdf" class="field-input">
+        </div>
+        <div>
+          <label class="field-label">Cover Image URL</label>
+          <input type="url" id="qu-cover-url" placeholder="https://i.imgur.com/..." class="field-input">
+        </div>
+        <div id="qu-sections-wrap" class="hidden">
+          <label class="field-label">Section URLs</label>
+          <div id="qu-sections-list" class="space-y-2"></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeQuickUrlModal()" class="px-4 py-2.5 bg-slate-100 rounded-xl text-xs font-extrabold text-slate-600">Cancel</button>
+          <button type="submit" id="btn-save-qu" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black uppercase">Save URLs</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== FULL ADD / EDIT BOOK MODAL ==================== -->
+  <div id="modal-book" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-3xl w-full max-w-3xl shadow-2xl border border-slate-200 my-auto overflow-hidden">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between sticky top-0 z-10">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-widest text-blue-600" id="bm-mode-label">Add Book</span>
+          <h2 class="font-display font-black text-2xl uppercase text-brand-slate" id="bm-heading">New Book</h2>
+        </div>
+        <button type="button" onclick="closeBookModal()" class="w-9 h-9 rounded-full bg-white border border-slate-200 hover:bg-red-50 hover:text-red-600 font-bold">✕</button>
+      </div>
+
+      <form onsubmit="saveFullBook(event)" class="p-6 space-y-6 max-h-[82vh] overflow-y-auto">
+        <!-- Basic Info -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label class="field-label">Book Title *</label>
+            <input type="text" id="bm-name" required oninput="autoSlugIfNew()" placeholder="e.g. Mind Your Minors Block 3" class="field-input">
+          </div>
+          <div>
+            <label class="field-label">Document ID (slug) *</label>
+            <input type="text" id="bm-id" required pattern="^[a-zA-Z0-9_-]+$" placeholder="mind-your-minors-block-3" class="field-input font-mono text-xs">
+          </div>
+          <div>
+            <label class="field-label">Category</label>
+            <select id="bm-category" class="field-input">
+              <option value="MIND YOUR MINORS">Mind Your Minors</option>
+              <option value="HISTOLOGY">Histology</option>
+              <option value="OTHER">Other / Major Subjects</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Available Format</label>
+            <select id="bm-format" class="field-input">
+              <option value="ebook_only">E-Book Only</option>
+              <option value="both">Printed + E-Book (+ Combo)</option>
+              <option value="physical_only">Printed Book Only</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Total Pages</label>
+            <input type="number" id="bm-pages" min="0" placeholder="40" class="field-input">
+          </div>
+        </div>
+
+        <!-- Pricing & Flags -->
+        <div class="border-t border-slate-100 pt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div><label class="field-label">E-Book Price (Rs.)</label><input type="number" id="bm-ebook-price" min="0" value="300" class="field-input"></div>
+          <div><label class="field-label">Printed Price (Rs.)</label><input type="number" id="bm-price" min="0" value="300" class="field-input"></div>
+          <div><label class="field-label">Original / Strike (Rs.)</label><input type="number" id="bm-orig-price" min="0" placeholder="600" class="field-input"></div>
+          <div><label class="field-label">Combo Price (optional)</label><input type="number" id="bm-combo-price" min="0" placeholder="Auto" class="field-input"></div>
+        </div>
+        <div class="flex flex-wrap gap-5 text-xs font-bold text-slate-700">
+          <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="bm-oos" class="w-4 h-4 accent-red-500"> Printed Copy Sold Out</label>
+          <label class="inline-flex items-center gap-2 cursor-pointer"><input type="checkbox" id="bm-coming-soon" class="w-4 h-4 accent-amber-500"> Mark as Coming Soon</label>
+        </div>
+
+        <!-- E-Book PDF URL & Multi-Sections -->
+        <div class="border-t border-slate-100 pt-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-800">E-Book PDF URLs (Displayed in Portal)</h3>
+            <button type="button" id="btn-test-pdf" onclick="openUrlInput('bm-pdf-url')" class="text-[11px] font-bold text-blue-600 hover:underline">Test PDF URL ↗</button>
+          </div>
+          <div>
+            <label class="field-label">Primary PDF URL (single-file book)</label>
+            <input type="url" id="bm-pdf-url" placeholder="https://pulstyle02-maker.github.io/modmedicalis-reader/books/..." class="field-input font-mono text-xs">
+            <p class="text-[11px] text-slate-400 font-medium mt-1">Paste any direct CORS-enabled PDF link (e.g. GitHub Pages, R2, or Firebase Storage). Leave blank if using multi-section URLs below.</p>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <p class="text-[11px] font-black uppercase text-slate-700">Multi-Section Chapters / Volumes (Optional)</p>
+                <p class="text-[10px] text-slate-400 font-semibold">Use this for books split into multiple PDFs or Drive previews.</p>
+              </div>
+              <button type="button" onclick="addSectionRow()" class="px-3 py-1.5 bg-white border border-slate-300 hover:bg-blue-50 hover:text-blue-700 rounded-lg text-[11px] font-extrabold">+ Add Section</button>
+            </div>
+            <div id="bm-sections-rows" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- Cover & Gallery Images -->
+        <div class="border-t border-slate-100 pt-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-black uppercase tracking-wider text-slate-800">Cover &amp; Gallery Image URLs</h3>
+            <button type="button" onclick="addImageRow('bm-images-rows', '')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-[11px] font-extrabold">+ Add Image</button>
+          </div>
+          <div class="flex gap-4 items-start">
+            <div class="w-16 h-22 bg-slate-100 border border-slate-200 rounded-xl overflow-hidden shrink-0 flex items-center justify-center min-h-[84px]">
+              <img id="bm-cover-preview" src="" alt="Preview" class="w-full h-full object-cover hidden" onerror="this.onerror=null;this.classList.add('hidden');">
+              <span id="bm-cover-empty" class="text-[9px] font-bold text-slate-400 text-center px-1">Cover</span>
+            </div>
+            <div id="bm-images-rows" class="flex-1 space-y-2"></div>
+          </div>
+
+          <div class="pt-2">
+            <div class="flex items-center justify-between mb-2">
+              <label class="field-label !mb-0">Sample Preview Image URLs (Optional)</label>
+              <button type="button" onclick="addImageRow('bm-preview-rows', '')" class="text-[11px] font-extrabold text-blue-600 hover:underline">+ Add Preview</button>
+            </div>
+            <div id="bm-preview-rows" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <!-- Description & Auto Specs -->
+        <div class="border-t border-slate-100 pt-5 space-y-4">
+          <div>
+            <label class="field-label">Book Description</label>
+            <textarea id="bm-description" rows="4" placeholder="Highlight key chapters, mnemonics, exam coverage..." class="field-input resize-y"></textarea>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <p class="text-[11px] font-black uppercase text-slate-700">Specifications Grid</p>
+              <div class="flex gap-2">
+                <button type="button" onclick="autoFillSpecs()" class="px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg text-[11px] font-extrabold">Auto-Fill Specs</button>
+                <button type="button" onclick="addSpecRow('', '')" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-[11px] font-extrabold">+ Add Row</button>
+              </div>
+            </div>
+            <div id="bm-specs-rows" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <div class="border-t border-slate-200 pt-4 flex flex-col sm:flex-row justify-between gap-3 sticky bottom-0 bg-white pb-1">
+          <button type="button" id="btn-delete-book" onclick="deleteCurrentBook()" class="hidden px-4 py-3 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-xs font-black uppercase">Delete Book</button>
+          <div class="flex gap-2 sm:ml-auto">
+            <button type="button" onclick="closeBookModal()" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-extrabold">Cancel</button>
+            <button type="submit" id="btn-save-book" class="px-7 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-sm">Save Book</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 right-5 z-[100] hidden bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl text-xs font-bold border border-slate-700"></div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURATION — Keep ADMIN_EMAILS synced with isAdmin() in Firestore rules
+    // =========================================================================
+    const ADMIN_EMAILS = ['modmedicalis@gmail.com'];
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCqoW1RiSCWvqd5-_brWY0nxsEw-lNxsFI",
+      authDomain: "modmedicalis-f7ca2.firebaseapp.com",
+      projectId: "modmedicalis-f7ca2",
+      storageBucket: "modmedicalis-f7ca2.firebasestorage.app",
+      messagingSenderId: "786594019384",
+      appId: "1:786594019384:web:8807ca2f622e162badcecd"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    try { auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {}); } catch (_) {}
+
+    const DEFAULT_COVER = "https://i.imgur.com/zFDh5b3.jpeg";
+    const BLOCK_1_SEED = {
+      id: "mind-your-minors-block-1",
+      name: "Mind Your Minors Block 1",
+      displayCategory: "MIND YOUR MINORS",
+      formatOption: "ebook_only",
+      price: 300,
+      eBookPrice: 300,
+      originalPrice: 600,
+      pagesCount: 40,
+      physicalOutOfStock: true,
+      comingSoon: false,
+      images: [DEFAULT_COVER],
+      previewImages: [],
+      pdfUrl: "https://pulstyle02-maker.github.io/modmedicalis-reader/books/Block1_Minor_Subjects_40Page_UltraHD.pdf.pdf",
+      pdfSections: [{
+        title: "Block 1 — Complete Edition (40 Pages)",
+        type: "pdf",
+        url: "https://pulstyle02-maker.github.io/modmedicalis-reader/books/Block1_Minor_Subjects_40Page_UltraHD.pdf.pdf",
+        totalPages: 40
+      }],
+      specs: [
+        { label: "Edition & Title", value: "Mind Your Minors — Block 1" },
+        { label: "Format", value: "Interactive Digital E-Book (HD)" },
+        { label: "Total Pages", value: "40 High-Yield Visual Pages" },
+        { label: "Syllabus Alignment", value: "100% UHS Modular Matched" },
+        { label: "Visual Design", value: "Mnemonics, Diagrams & Tables" },
+        { label: "Study Tools", value: "Pen, Highlighter, Notes & Shapes" },
+        { label: "Access", value: "Instant E-Book Portal Access" }
+      ],
+      description: "Master Block 1 Minor Subjects faster with our 40-page Ultra-HD visual edition — built for high-yield revision and effortless exam recall."
+    };
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    function toast(msg, isErr = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-[100] px-5 py-3 rounded-2xl shadow-2xl text-xs font-bold border ${isErr ? 'bg-red-700 border-red-500 text-white' : 'bg-slate-900 border-slate-700 text-white'}`;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    let books = [];
+    let editingBookId = null;
+    let activeStudent = null;
+
+    // ==================== ADMIN AUTH GATE ====================
+    async function verifyIsAdmin(user) {
+      if (!user) return false;
+      const email = (user.email || '').toLowerCase().trim();
+      if (ADMIN_EMAILS.map(e => e.toLowerCase()).includes(email)) return true;
+      try {
+        const doc = await db.collection('users').doc(user.uid).get();
+        if (doc.exists && ['admin', 'master'].includes(doc.data().role)) return true;
+      } catch (_) {}
+      return false;
+    }
+
+    auth.onAuthStateChanged(async (user) => {
+      if (!user) {
+        document.getElementById('view-dashboard').classList.add('hidden');
+        document.getElementById('view-login').classList.remove('hidden');
+        return;
+      }
+      const allowed = await verifyIsAdmin(user);
+      if (!allowed) {
+        showLoginAlert('Access denied. This account is not an authorized admin.');
+        await auth.signOut();
+        return;
+      }
+      document.getElementById('admin-email-badge').textContent = user.email;
+      document.getElementById('view-login').classList.add('hidden');
+      document.getElementById('view-dashboard').classList.remove('hidden');
+      loadBooks();
+    });
+
+    function showLoginAlert(msg) {
+      const a = document.getElementById('login-alert');
+      a.textContent = msg;
+      a.classList.remove('hidden');
+    }
+
+    function togglePw() {
+      const i = document.getElementById('login-password'), b = document.getElementById('pw-toggle');
+      i.type = i.type === 'password' ? 'text' : 'password';
+      b.textContent = i.type === 'password' ? 'Show' : 'Hide';
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const alertBox = document.getElementById('login-alert'), btn = document.getElementById('btn-login');
+      alertBox.classList.add('hidden');
+      btn.disabled = true; btn.textContent = 'Verifying...';
+      try {
+        const email = document.getElementById('login-email').value.trim();
+        const pw = document.getElementById('login-password').value;
+        await auth.signInWithEmailAndPassword(email, pw);
+      } catch (err) {
+        showLoginAlert(err?.message || 'Incorrect email or password.');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Sign In to Admin';
+      }
+    }
+
+    function handleForgotPw() {
+      const em = document.getElementById('login-email').value.trim();
+      if (!em) return showLoginAlert('Type your admin email above first, then click Forgot password.');
+      auth.sendPasswordResetEmail(em)
+        .then(() => toast('Password reset link sent to ' + em))
+        .catch(err => showLoginAlert(err.message));
+    }
+
+    function handleLogout() { auth.signOut(); }
+
+    function switchTab(tab) {
+      const isBooks = tab === 'books';
+      document.getElementById('panel-books').classList.toggle('hidden', !isBooks);
+      document.getElementById('panel-access').classList.toggle('hidden', isBooks);
+      document.getElementById('tab-books').className = isBooks ? 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-brand-slate text-white' : 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200';
+      document.getElementById('tab-access').className = !isBooks ? 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-brand-slate text-white' : 'px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200';
+    }
+
+    // ==================== BOOKS CRUD ====================
+    async function loadBooks() {
+      const grid = document.getElementById('books-grid');
+      grid.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 font-bold text-sm">Loading Firestore books...</div>';
+      try {
+        const snap = await db.collection('products').get();
+        books = [];
+        snap.forEach(d => books.push({ ...d.data(), id: d.id }));
+        books.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
+        const hasBlock1 = books.some(b => b.id === BLOCK_1_SEED.id || /\bblock\s*1\b/i.test(b.name || ''));
+        document.getElementById('seed-block1-banner').classList.toggle('hidden', hasBlock1);
+
+        updateStats();
+        renderBooksGrid();
+      } catch (err) {
+        grid.innerHTML = `<div class="col-span-full bg-red-50 border border-red-200 rounded-2xl p-6 text-center text-xs font-bold text-red-700">Failed to load products: ${esc(err.message)}. Verify your admin email matches isAdmin() in Firestore rules.</div>`;
+      }
+    }
+
+    function updateStats() {
+      document.getElementById('stat-total').textContent = books.length;
+      const withPdf = books.filter(b => b.pdfUrl || (Array.isArray(b.pdfSections) && b.pdfSections.some(s => s.url))).length;
+      const multi = books.filter(b => Array.isArray(b.pdfSections) && b.pdfSections.length > 1).length;
+      document.getElementById('stat-pdf').textContent = withPdf;
+      document.getElementById('stat-multi').textContent = multi;
+      document.getElementById('stat-missing').textContent = Math.max(0, books.length - withPdf);
+    }
+
+    function renderBooksGrid() {
+      const grid = document.getElementById('books-grid');
+      const q = document.getElementById('books-search').value.trim().toLowerCase();
+      const fmt = document.getElementById('books-filter').value;
+      const filtered = books.filter(b => {
+        if (fmt !== 'ALL' && (b.formatOption || 'both') !== fmt) return false;
+        if (!q) return true;
+        return (b.name || '').toLowerCase().includes(q) || (b.id || '').toLowerCase().includes(q) || (b.pdfUrl || '').toLowerCase().includes(q);
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="col-span-full text-center py-12 bg-white border border-slate-200 rounded-2xl text-slate-400 font-bold text-sm">No matching books found. Click "+ Add New Book" to create one.</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map(b => {
+        const cover = (Array.isArray(b.images) && b.images[0]) || b.image || b.imageUrl || DEFAULT_COVER;
+        const primaryUrl = b.pdfUrl || (b.pdfSections?.[0]?.url || '');
+        const secCount = Array.isArray(b.pdfSections) ? b.pdfSections.length : 0;
+        const hasUrl = Boolean(primaryUrl);
+        return `
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-shadow">
+          <div>
+            <div class="flex gap-4 mb-4">
+              <div class="w-16 h-22 min-h-[88px] rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0">
+                <img src="${esc(cover)}" alt="" class="w-full h-full object-cover" onerror="this.onerror=null;this.style.display='none';">
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap gap-1.5 mb-1.5">
+                  <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${hasUrl ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">${hasUrl ? (secCount > 1 ? secCount + ' URLs' : 'URL Ready') : 'No PDF URL'}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-slate-100 text-slate-600">${esc((b.formatOption || 'both').replace('_', ' '))}</span>
+                </div>
+                <h3 class="font-display font-black text-2xl uppercase leading-tight text-brand-slate truncate" title="${esc(b.name)}">${esc(b.name || b.id)}</h3>
+                <p class="font-mono text-[10px] text-slate-400 truncate mt-0.5">ID: ${esc(b.id)}</p>
+                <p class="text-xs font-extrabold text-brand-red mt-1">E-Book Rs. ${(Number(b.eBookPrice ?? b.price ?? 0)).toLocaleString()}${b.pagesCount ? ` &bull; ${esc(b.pagesCount)}p` : ''}</p>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mb-4 flex items-center justify-between gap-2">
+              <span class="font-mono text-[10px] text-slate-600 truncate">${hasUrl ? esc(primaryUrl) : 'No URL assigned yet'}</span>
+              ${hasUrl ? `<a href="${esc(primaryUrl)}" target="_blank" rel="noopener" class="text-[10px] font-black text-blue-600 hover:underline shrink-0">Open ↗</a>` : ''}
+            </div>
+          </div>
+
+          <div class="flex gap-2 pt-3 border-t border-slate-100">
+            <button type="button" onclick="openQuickUrlModal('${esc(b.id)}')" class="flex-1 py-2.5 bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 rounded-xl text-xs font-black uppercase transition-colors">Edit URL</button>
+            <button type="button" onclick="openBookModal('${esc(b.id)}')" class="flex-1 py-2.5 bg-slate-900 hover:bg-brand-red text-white rounded-xl text-xs font-black uppercase transition-colors">Full Edit</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function seedBlock1() {
+      try {
+        await db.collection('products').doc(BLOCK_1_SEED.id).set({
+          ...BLOCK_1_SEED,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        toast('Block 1 saved to Firestore!');
+        loadBooks();
+      } catch (err) {
+        toast('Error: ' + err.message, true);
+      }
+    }
+
+    // ==================== QUICK URL MODAL ====================
+    function openQuickUrlModal(bookId) {
+      const b = books.find(x => x.id === bookId);
+      if (!b) return;
+      document.getElementById('qu-book-id').value = b.id;
+      document.getElementById('qu-book-name').textContent = b.name || b.id;
+      document.getElementById('qu-pdf-url').value = b.pdfUrl || '';
+      document.getElementById('qu-cover-url').value = (Array.isArray(b.images) && b.images[0]) || b.image || '';
+
+      const sw = document.getElementById('qu-sections-wrap'), sl = document.getElementById('qu-sections-list');
+      if (Array.isArray(b.pdfSections) && b.pdfSections.length > 0) {
+        sw.classList.remove('hidden');
+        sl.innerHTML = b.pdfSections.map((s, i) => `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <span class="block text-[10px] font-black text-slate-600 mb-1">${esc(s.title || 'Section ' + (i + 1))} (${esc(s.type || 'pdf')})</span>
+            <input type="url" data-sec-idx="${i}" value="${esc(s.url || '')}" class="qu-sec-url field-input !py-1.5 font-mono text-xs">
+          </div>`).join('');
+      } else {
+        sw.classList.add('hidden');
+        sl.innerHTML = '';
+      }
+      document.getElementById('modal-quick-url').classList.remove('hidden');
+    }
+
+    function closeQuickUrlModal() { document.getElementById('modal-quick-url').classList.add('hidden'); }
+
+    async function saveQuickUrl(e) {
+      e.preventDefault();
+      const id = document.getElementById('qu-book-id').value;
+      const b = books.find(x => x.id === id);
+      if (!b) return;
+      const btn = document.getElementById('btn-save-qu');
+      btn.disabled = true; btn.textContent = 'Saving...';
+
+      const newPdfUrl = document.getElementById('qu-pdf-url').value.trim();
+      const newCover = document.getElementById('qu-cover-url').value.trim();
+      const imgs = Array.isArray(b.images) ? [...b.images] : [];
+      if (newCover) imgs[0] = newCover;
+
+      const patch = {
+        pdfUrl: newPdfUrl,
+        images: imgs.filter(Boolean),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+
+      const secInputs = document.querySelectorAll('.qu-sec-url');
+      if (secInputs.length && Array.isArray(b.pdfSections)) {
+        const updatedSecs = b.pdfSections.map(s => ({ ...s }));
+        secInputs.forEach(inp => {
+          const i = parseInt(inp.dataset.secIdx, 10);
+          if (updatedSecs[i]) updatedSecs[i].url = inp.value.trim();
+        });
+        patch.pdfSections = updatedSecs;
+        if (!patch.pdfUrl && updatedSecs[0]?.type === 'pdf' && updatedSecs[0]?.url) patch.pdfUrl = updatedSecs[0].url;
+      } else if (newPdfUrl && Array.isArray(b.pdfSections) && b.pdfSections.length === 1) {
+        patch.pdfSections = [{ ...b.pdfSections[0], url: newPdfUrl }];
+      }
+
+      try {
+        await db.collection('products').doc(id).set(patch, { merge: true });
+        toast('URLs updated! Live in portal immediately.');
+        closeQuickUrlModal();
+        loadBooks();
+      } catch (err) {
+        toast('Failed: ' + err.message, true);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Save URLs';
+      }
+    }
+
+    // ==================== FULL ADD / EDIT BOOK MODAL ====================
+    function slugify(s) {
+      return (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    }
+    function autoSlugIfNew() {
+      if (editingBookId) return;
+      document.getElementById('bm-id').value = slugify(document.getElementById('bm-name').value);
+    }
+    function openUrlInput(id) {
+      const u = document.getElementById(id).value.trim();
+      if (!u) return toast('Enter a URL first.', true);
+      window.open(u, '_blank', 'noopener');
+    }
+
+    function updateCoverPreview() {
+      const first = document.querySelector('#bm-images-rows input')?.value.trim() || '';
+      const img = document.getElementById('bm-cover-preview'), emp = document.getElementById('bm-cover-empty');
+      if (first) { img.src = first; img.classList.remove('hidden'); emp.classList.add('hidden'); }
+      else { img.classList.add('hidden'); emp.classList.remove('hidden'); }
+    }
+
+    function addImageRow(containerId, val = '') {
+      const c = document.getElementById(containerId);
+      const row = document.createElement('div');
+      row.className = 'flex gap-2 items-center';
+      row.innerHTML = `<input type="url" value="${esc(val)}" placeholder="https://i.imgur.com/..." class="field-input !py-2 font-mono text-xs flex-1" ${containerId === 'bm-images-rows' ? 'oninput="updateCoverPreview()"' : ''}><button type="button" onclick="this.parentElement.remove();updateCoverPreview();" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 font-bold shrink-0">✕</button>`;
+      c.appendChild(row);
+      if (containerId === 'bm-images-rows') updateCoverPreview();
+    }
+
+    function addSectionRow(data = {}) {
+      const c = document.getElementById('bm-sections-rows');
+      const row = document.createElement('div');
+      row.className = 'sec-row bg-white border border-slate-200 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center';
+      row.innerHTML = `
+        <input type="text" placeholder="Section Title (e.g. GIT)" value="${esc(data.title || '')}" class="sec-title field-input !py-1.5 text-xs sm:col-span-4">
+        <select class="sec-type field-input !py-1.5 text-xs sm:col-span-2">
+          <option value="pdf" ${(data.type || 'pdf') === 'pdf' ? 'selected' : ''}>PDF.js</option>
+          <option value="drive" ${data.type === 'drive' ? 'selected' : ''}>Drive Embed</option>
+        </select>
+        <input type="url" placeholder="https://.../chapter.pdf" value="${esc(data.url || '')}" class="sec-url field-input !py-1.5 font-mono text-xs sm:col-span-4">
+        <input type="number" min="0" placeholder="Pages" value="${esc(data.totalPages || '')}" class="sec-pages field-input !py-1.5 text-xs sm:col-span-1">
+        <button type="button" onclick="this.parentElement.remove()" class="h-8 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-600 font-bold text-xs sm:col-span-1">✕</button>`;
+      c.appendChild(row);
+    }
+
+    function addSpecRow(label = '', value = '') {
+      const c = document.getElementById('bm-specs-rows');
+      const row = document.createElement('div');
+      row.className = 'spec-row grid grid-cols-1 sm:grid-cols-11 gap-2';
+      row.innerHTML = `
+        <input type="text" placeholder="Label (e.g. Total Pages)" value="${esc(label)}" class="spec-label field-input !py-1.5 text-xs sm:col-span-4">
+        <input type="text" placeholder="Value (e.g. 40 Pages)" value="${esc(value)}" class="spec-value field-input !py-1.5 text-xs sm:col-span-6">
+        <button type="button" onclick="this.parentElement.remove()" class="h-8 rounded-lg bg-white border border-slate-200 hover:bg-red-50 hover:text-red-600 font-bold text-xs sm:col-span-1">✕</button>`;
+      c.appendChild(row);
+    }
+
+    function autoFillSpecs() {
+      const name = document.getElementById('bm-name').value.trim() || 'Study Notes';
+      const fmt = document.getElementById('bm-format').value;
+      const pages = document.getElementById('bm-pages').value;
+      document.getElementById('bm-specs-rows').innerHTML = '';
+      [
+        ['Edition & Title', name],
+        ['Format', fmt === 'ebook_only' ? 'Interactive Digital E-Book (HD)' : fmt === 'physical_only' ? 'Printed Book' : 'Printed + Digital E-Book'],
+        ['Total Pages', pages ? `${pages} High-Yield Visual Pages` : 'Full Block Edition'],
+        ['Syllabus Alignment', '100% UHS Modular Matched'],
+        ['Visual Design', 'Mnemonics, Diagrams & Summary Tables'],
+        ['Study Tools', fmt === 'physical_only' ? 'Full-Color Print Edition' : 'Pen, Highlighter, Notes & Bookmarks'],
+        ['Access', fmt === 'physical_only' ? '2–4 Days Delivery' : 'Instant E-Book Portal Access']
+      ].forEach(([l, v]) => addSpecRow(l, v));
+    }
+
+    function openBookModal(bookId) {
+      editingBookId = bookId || null;
+      const b = bookId ? books.find(x => x.id === bookId) : null;
+      document.getElementById('bm-mode-label').textContent = b ? 'Edit Book' : 'Add New Book';
+      document.getElementById('bm-heading').textContent = b ? (b.name || b.id) : 'New Book';
+      document.getElementById('bm-id').value = b?.id || '';
+      document.getElementById('bm-id').disabled = Boolean(b);
+      document.getElementById('bm-name').value = b?.name || '';
+      document.getElementById('bm-category').value = b?.displayCategory || 'MIND YOUR MINORS';
+      document.getElementById('bm-format').value = b?.formatOption || 'ebook_only';
+      document.getElementById('bm-pages').value = b?.pagesCount || '';
+      document.getElementById('bm-ebook-price').value = b?.eBookPrice ?? 300;
+      document.getElementById('bm-price').value = b?.price ?? 300;
+      document.getElementById('bm-orig-price').value = b?.originalPrice || '';
+      document.getElementById('bm-combo-price').value = b?.comboPrice || '';
+      document.getElementById('bm-oos').checked = b?.physicalOutOfStock === true;
+      document.getElementById('bm-coming-soon').checked = b?.comingSoon === true;
+      document.getElementById('bm-pdf-url').value = b?.pdfUrl || '';
+      document.getElementById('bm-description').value = b?.description || '';
+      document.getElementById('btn-delete-book').classList.toggle('hidden', !b);
+
+      document.getElementById('bm-sections-rows').innerHTML = '';
+      if (Array.isArray(b?.pdfSections)) b.pdfSections.forEach(s => addSectionRow(s));
+
+      document.getElementById('bm-images-rows').innerHTML = '';
+      const imgs = Array.isArray(b?.images) && b.images.length ? b.images : (b?.image ? [b.image] : ['']);
+      imgs.forEach(u => addImageRow('bm-images-rows', u));
+
+      document.getElementById('bm-preview-rows').innerHTML = '';
+      if (Array.isArray(b?.previewImages)) b.previewImages.forEach(u => addImageRow('bm-preview-rows', u));
+
+      document.getElementById('bm-specs-rows').innerHTML = '';
+      if (Array.isArray(b?.specs)) b.specs.forEach(s => addSpecRow(s.label, s.value));
+
+      updateCoverPreview();
+      document.getElementById('modal-book').classList.remove('hidden');
+    }
+
+    function closeBookModal() { document.getElementById('modal-book').classList.add('hidden'); editingBookId = null; }
+
+    async function saveFullBook(e) {
+      e.preventDefault();
+      const id = (editingBookId || document.getElementById('bm-id').value.trim());
+      if (!id || !/^[a-zA-Z0-9_-]+$/.test(id)) return toast('Invalid Document ID. Use letters, numbers, - or _', true);
+
+      const btn = document.getElementById('btn-save-book');
+      btn.disabled = true; btn.textContent = 'Saving...';
+
+      const pdfSections = Array.from(document.querySelectorAll('#bm-sections-rows .sec-row')).map(r => ({
+        title: r.querySelector('.sec-title').value.trim() || 'Full Edition',
+        type: r.querySelector('.sec-type').value,
+        url: r.querySelector('.sec-url').value.trim(),
+        totalPages: parseInt(r.querySelector('.sec-pages').value, 10) || 0
+      })).filter(s => s.url);
+
+      let pdfUrl = document.getElementById('bm-pdf-url').value.trim();
+      if (!pdfUrl && pdfSections.length && pdfSections[0].type === 'pdf') pdfUrl = pdfSections[0].url;
+
+      const images = Array.from(document.querySelectorAll('#bm-images-rows input')).map(i => i.value.trim()).filter(Boolean);
+      const previewImages = Array.from(document.querySelectorAll('#bm-preview-rows input')).map(i => i.value.trim()).filter(Boolean);
+      const specs = Array.from(document.querySelectorAll('#bm-specs-rows .spec-row')).map(r => ({
+        label: r.querySelector('.spec-label').value.trim(),
+        value: r.querySelector('.spec-value').value.trim()
+      })).filter(s => s.label && s.value);
+
+      const payload = {
+        id,
+        name: document.getElementById('bm-name').value.trim(),
+        displayCategory: document.getElementById('bm-category').value,
+        formatOption: document.getElementById('bm-format').value,
+        pagesCount: parseInt(document.getElementById('bm-pages').value, 10) || 0,
+        eBookPrice: parseInt(document.getElementById('bm-ebook-price').value, 10) || 0,
+        price: parseInt(document.getElementById('bm-price').value, 10) || 0,
+        physicalOutOfStock: document.getElementById('bm-oos').checked,
+        comingSoon: document.getElementById('bm-coming-soon').checked,
+        pdfUrl,
+        pdfSections,
+        images: images.length ? images : [DEFAULT_COVER],
+        previewImages,
+        specs,
+        description: document.getElementById('bm-description').value.trim(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      const origP = parseInt(document.getElementById('bm-orig-price').value, 10);
+      if (origP > 0) payload.originalPrice = origP;
+      const comboP = parseInt(document.getElementById('bm-combo-price').value, 10);
+      if (comboP > 0) payload.comboPrice = comboP;
+      if (!editingBookId) payload.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+
+      try {
+        await db.collection('products').doc(id).set(payload, { merge: true });
+        toast(editingBookId ? 'Book updated successfully!' : 'New book added to store & portal!');
+        closeBookModal();
+        loadBooks();
+      } catch (err) {
+        toast('Save failed: ' + err.message, true);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Save Book';
+      }
+    }
+
+    async function deleteCurrentBook() {
+      if (!editingBookId) return;
+      if (!confirm(`Delete "${editingBookId}" permanently from Firestore?`)) return;
+      try {
+        await db.collection('products').doc(editingBookId).delete();
+        toast('Book deleted.');
+        closeBookModal();
+        loadBooks();
+      } catch (err) {
+        toast('Delete failed: ' + err.message, true);
+      }
+    }
+
+    // ==================== STUDENT LIBRARY ACCESS MANAGER ====================
+    async function lookupStudent(e) {
+      e.preventDefault();
+      const email = document.getElementById('student-search-email').value.trim().toLowerCase();
+      const area = document.getElementById('student-result-area'), btn = document.getElementById('btn-lookup');
+      btn.disabled = true; btn.textContent = 'Searching...';
+      area.innerHTML = '';
+
+      try {
+        const snap = await db.collection('mod_users').where('email', '==', email).limit(1).get();
+        if (snap.empty) {
+          area.innerHTML = `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-xs font-bold text-amber-800">No student found in <code>mod_users</code> with email <strong>${esc(email)}</strong>. Ask the student to sign in once on the store or portal first.</div>`;
+          return;
+        }
+        const doc = snap.docs[0];
+        activeStudent = { uid: doc.id, ...doc.data() };
+        await renderStudentAccessCard();
+      } catch (err) {
+        area.innerHTML = `<div class="bg-red-50 border border-red-200 rounded-2xl p-5 text-xs font-bold text-red-700">Lookup failed: ${esc(err.message)}</div>`;
+      } finally {
+        btn.disabled = false; btn.textContent = 'Find Student';
+      }
+    }
+
+    async function renderStudentAccessCard() {
+      if (!activeStudent) return;
+      const area = document.getElementById('student-result-area');
+      const libSnap = await db.collection('mod_users').doc(activeStudent.uid).collection('library').get();
+      const owned = new Set();
+      libSnap.forEach(d => owned.add(d.id));
+
+      area.innerHTML = `
+        <div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+            <div>
+              <h3 class="font-display font-black text-2xl uppercase">${esc(activeStudent.name || 'Student')}</h3>
+              <p class="text-xs font-bold text-slate-500">${esc(activeStudent.email)} &bull; <span class="font-mono text-slate-400">${esc(activeStudent.uid)}</span></p>
+            </div>
+            <span class="px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-black">${owned.size} Unlocked</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${books.map(b => {
+              const has = owned.has(b.id);
+              return `
+              <div class="border ${has ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-slate-50'} rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="font-extrabold text-sm text-brand-slate truncate">${esc(b.name || b.id)}</p>
+                  <p class="text-[10px] font-bold uppercase ${has ? 'text-emerald-700' : 'text-slate-400'}">${has ? 'Access Active' : 'Locked'}</p>
+                </div>
+                <button type="button" onclick="toggleStudentBook('${esc(b.id)}', ${has ? 'false' : 'true'})" class="shrink-0 px-4 py-2 rounded-xl text-xs font-black uppercase ${has ? 'bg-red-50 text-red-600 border border-red-200 hover:bg-red-600 hover:text-white' : 'bg-emerald-600 text-white hover:bg-emerald-700'}">
+                  ${has ? 'Revoke' : 'Grant'}
+                </button>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    async function toggleStudentBook(bookId, grant) {
+      if (!activeStudent) return;
+      const b = books.find(x => x.id === bookId);
+      const ref = db.collection('mod_users').doc(activeStudent.uid).collection('library').doc(bookId);
+      try {
+        if (grant && b) {
+          await ref.set({
+            bookId: b.id,
+            name: (b.name || b.id).replace(/\s*\(E-Book\)/gi, '') + ' (E-Book)',
+            imageUrl: (Array.isArray(b.images) && b.images[0]) || b.image || DEFAULT_COVER,
+            pdfUrl: b.pdfUrl || '',
+            orderId: 'ADMIN_GRANT',
+            status: 'active',
+            manualGrant: true,
+            purchasedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+          toast('Access granted!');
+        } else {
+          await ref.delete();
+          toast('Access revoked.');
+        }
+        renderStudentAccessCard();
+      } catch (err) {
+        toast('Error: ' + err.message, true);
+      }
+    }
+  </script>
+</body>
+</html>
