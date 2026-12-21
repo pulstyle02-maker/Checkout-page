@@ -4,7 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta http-equiv="X-Content-Type-Options" content="nosniff">
-  <title>E-Books by ModMedicalis — Secure Interactive Reader</title>
+  <title>E-Books by ModMedicalis</title>
+  <meta name="theme-color" content="#FAF9F6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ModMed E-Books">
+  <link rel="apple-touch-icon" href="https://i.imgur.com/wliwntu.png">
+  <link rel="manifest" href="/manifest.json">
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
@@ -93,6 +100,64 @@
     .wa-reveal-btn.is-expanded .wa-num-text { opacity: 1; transform: translateX(0); }
     .animate-fade-in { animation: fadeIn 0.22s ease forwards; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    /* Top fading frosted header for library */
+    .ios-sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: linear-gradient(to bottom, rgba(250,249,246,0.96) 0%, rgba(250,249,246,0.88) 70%, rgba(250,249,246,0) 100%);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    /* Minimal iOS-style book card */
+    .ios-book-card {
+      background: #FFFFFF;
+      border-radius: 26px;
+      border: 1px solid rgba(15,23,42,0.06);
+      box-shadow: 0 2px 10px rgba(15,23,42,0.03), 0 12px 30px -14px rgba(15,23,42,0.09);
+      transition: transform 0.25s cubic-bezier(0.22,1,0.36,1), box-shadow 0.25s ease;
+    }
+    .ios-book-card:hover { box-shadow: 0 4px 16px rgba(15,23,42,0.05), 0 18px 36px -14px rgba(15,23,42,0.13); }
+    .ios-book-card:active { transform: scale(0.985); }
+
+    /* True 360-degree omnidirectional scrolling at any zoom level */
+    #pdf-scroll-container {
+      overflow: auto !important;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    #pdf-pages-viewport {
+      display: block !important;
+      min-width: 100%;
+      width: max-content !important;
+      margin: 0 auto;
+    }
+    #pdf-pages-viewport .page-wrapper {
+      margin-left: auto;
+      margin-right: auto;
+      margin-bottom: 1.25rem;
+    }
+    #pdf-pages-viewport .page-wrapper:last-child { margin-bottom: 0; }
+
+    /* Active tool helper pill & install banner animations */
+    @keyframes slideUpSoft {
+      from { opacity: 0; transform: translate(-50%, 16px) scale(0.97); }
+      to   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    @keyframes slideDownSoft {
+      from { opacity: 0; transform: translate(-50%, -10px); }
+      to   { opacity: 1; transform: translate(-50%, 0); }
+    }
+    @keyframes shareBounce {
+      0%, 100% { transform: translateY(0); }
+      50%      { transform: translateY(6px); }
+    }
+    .tool-pill-in { animation: slideDownSoft 0.22s ease forwards; }
+    .pwa-banner-in { animation: slideUpSoft 0.35s cubic-bezier(0.22,1,0.36,1) forwards; }
+    .ios-arrow-bounce { animation: shareBounce 1.4s ease-in-out infinite; }
+    .annot-tool-btn.is-active { box-shadow: 0 0 0 3px rgba(37,99,235,0.2), 0 4px 12px -2px rgba(37,99,235,0.38); }
+
     @media print { body { display: none !important; } }
   </style>
 </head>
@@ -157,34 +222,32 @@
     </section>
 
     <!-- ==================== VIEW 2: DASHBOARD ==================== -->
-    <section id="view-dashboard" class="hidden flex-col h-full max-w-[1080px] mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 justify-between overflow-y-auto no-scrollbar">
-      <div>
-        <div class="mb-7 border border-slate-200/80 p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white/90 backdrop-blur-md rounded-3xl shadow-sm">
-          <div class="flex items-center gap-4">
-            <img src="https://i.imgur.com/wliwntu.png" alt="ModMedicalis Logo" class="h-10 sm:h-11 w-auto object-contain">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="text-[9px] font-black text-blue-600 uppercase tracking-widest">My Digital Library</span>
-                <span id="dashboard-sync-badge" class="hidden sm:inline-flex items-center gap-1 text-[9px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Synced
-                </span>
+    <section id="view-dashboard" class="hidden flex-col h-full w-full justify-between overflow-y-auto no-scrollbar">
+      <div class="w-full max-w-[1040px] mx-auto px-4 sm:px-6 pb-8">
+        <!-- Top fading sticky header -->
+        <div class="ios-sticky-header pt-4 pb-6 -mx-4 px-4 sm:-mx-6 sm:px-6 mb-2">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <img src="https://i.imgur.com/wliwntu.png" alt="ModMedicalis" class="h-9 sm:h-10 w-auto object-contain shrink-0">
+              <div class="min-w-0">
+                <p class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.14em]">Library</p>
+                <h1 class="text-lg sm:text-xl font-black text-slate-950 tracking-tight truncate">Hi, <span id="dashboard-user" class="text-blue-600">Student</span></h1>
               </div>
-              <h1 class="text-lg sm:text-xl font-black text-slate-950 mt-0.5 tracking-tight">Welcome back, <span id="dashboard-user" class="text-blue-600">Student</span></h1>
             </div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
-            <a href="https://www.modmedicalis.com" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-50 border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 text-slate-700 hover:text-blue-600 text-xs font-extrabold rounded-2xl transition-all">
-              <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i><span>Store</span>
-            </a>
-            <button onclick="refreshLibrarySync()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-50 border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 text-xs font-extrabold rounded-2xl transition-all" title="Sync Orders &amp; Library">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Sync</span>
-            </button>
-            <button onclick="togglePurchaseHistory(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-slate-50 border border-slate-200 hover:border-blue-300 hover:bg-blue-50/50 text-slate-700 hover:text-blue-600 text-xs font-extrabold rounded-2xl transition-all">
-              <i data-lucide="receipt" class="w-3.5 h-3.5 text-slate-400"></i><span>Purchases</span>
-            </button>
-            <button onclick="handleLogout()" class="p-2.5 bg-slate-50 border border-slate-200 hover:border-red-200 hover:bg-red-50 text-slate-500 hover:text-red-600 rounded-2xl transition-all" title="Log Out">
-              <i data-lucide="log-out" class="w-4 h-4"></i>
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <a href="https://www.modmedicalis.com" class="w-9 h-9 sm:w-auto sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-white/90 border border-black/[0.06] hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-full shadow-sm transition-colors" title="Store">
+                <i data-lucide="shopping-bag" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Store</span>
+              </a>
+              <button onclick="refreshLibrarySync()" class="w-9 h-9 inline-flex items-center justify-center bg-white/90 border border-black/[0.06] hover:bg-slate-100 text-slate-700 rounded-full shadow-sm transition-colors" title="Refresh Library">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="togglePurchaseHistory(true)" class="w-9 h-9 sm:w-auto sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-white/90 border border-black/[0.06] hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-full shadow-sm transition-colors" title="Orders">
+                <i data-lucide="receipt" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Orders</span>
+              </button>
+              <button onclick="handleLogout()" class="w-9 h-9 inline-flex items-center justify-center bg-white/90 border border-black/[0.06] hover:bg-red-50 hover:text-red-600 text-slate-500 rounded-full shadow-sm transition-colors" title="Sign Out">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -228,7 +291,7 @@
       <header id="reader-toolbar" class="bg-white border-b border-slate-200 z-[100] shrink-0 select-none shadow-sm">
         <div class="px-2 sm:px-3 py-2 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
           <div class="flex items-center gap-1.5 shrink-0">
-            <button onclick="closeBookViewer()" title="Back to Library" class="p-2 bg-slate-50 text-slate-600 hover:text-red-600 hover:bg-red-50 rounded-xl border border-slate-200"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+            <button type="button" id="btn-reader-back" onclick="return closeBookViewer(event);" title="Back to Library" style="touch-action:manipulation;" class="relative z-20 shrink-0 cursor-pointer p-2.5 bg-slate-50 text-slate-700 hover:text-red-600 hover:bg-red-50 rounded-xl border border-slate-200 active:scale-95 transition-all"><i data-lucide="arrow-left" class="w-4 h-4 pointer-events-none"></i></button>
             <button onclick="toggleLeftJumpMenu()" title="Sidebar" class="p-2 bg-slate-50 text-slate-600 hover:text-blue-600 hover:bg-blue-50 rounded-xl border border-slate-200"><i data-lucide="panel-left" class="w-4 h-4"></i></button>
             <span id="reader-book-title-chip" class="hidden xl:inline-block max-w-[180px] truncate text-xs font-black text-slate-800 px-2">E-Book</span>
             <div id="search-bar-wrap" class="relative flex items-center gap-1">
@@ -354,6 +417,12 @@
           <p id="loading-status-text" class="text-xs font-extrabold tracking-wider text-slate-600 uppercase">Connecting securely...</p>
         </div>
         <div id="pdf-pages-viewport" class="flex flex-col items-center justify-start h-max min-w-full py-6 px-3 sm:px-6 space-y-5 relative z-0"></div>
+      </div>
+
+      <div id="active-tool-pill" class="hidden fixed top-[108px] left-1/2 -translate-x-1/2 z-[110] bg-slate-900/95 backdrop-blur-md text-white pl-3.5 pr-1.5 py-1.5 rounded-full shadow-xl border border-white/10 flex items-center gap-2.5 text-[11px] font-semibold tool-pill-in max-w-[92vw]">
+        <span id="active-tool-dot" class="w-2.5 h-2.5 rounded-full bg-blue-400 shrink-0"></span>
+        <span class="truncate"><strong id="active-tool-label">Pen</strong> active &middot; Tap icon again to unselect</span>
+        <button type="button" onclick="setReaderTool('select')" class="px-3 py-1 bg-white text-slate-900 hover:bg-slate-200 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0">Done</button>
       </div>
 
       <div id="floating-page-pill" class="fixed bottom-4 right-4 z-[90] bg-slate-900/85 backdrop-blur text-white px-3 py-1.5 text-[10px] font-black tracking-widest shadow-xl uppercase select-none rounded-full pointer-events-none">
@@ -506,6 +575,48 @@
         <h2 class="text-xl font-black text-slate-900 mb-1">Purchase History</h2>
         <p class="text-xs text-slate-500 mb-4">Orders synced from your ModMedicalis account.</p>
         <div id="purchases-list-container" class="space-y-2.5 max-h-72 overflow-y-auto no-scrollbar"></div>
+      </div>
+    </div>
+
+    <!-- ANDROID INSTALL APP BANNER (Google-verified WebAPK) -->
+    <div id="android-install-banner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[260] w-[calc(100%-24px)] max-w-sm bg-white/95 backdrop-blur-xl border border-black/[0.08] rounded-[24px] p-3.5 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] flex items-center gap-3 pwa-banner-in">
+      <img src="https://i.imgur.com/wliwntu.png" alt="ModMedicalis" class="w-11 h-11 rounded-2xl object-contain bg-slate-50 border border-slate-200/70 p-1.5 shrink-0">
+      <div class="flex-1 min-w-0">
+        <p class="text-xs font-black text-slate-950 leading-tight truncate">Install ModMed E-Books</p>
+        <p class="text-[10px] text-slate-500 font-medium leading-tight mt-0.5">Faster full-screen reading app</p>
+      </div>
+      <button type="button" id="btn-android-install" onclick="triggerAndroidInstall()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-full text-[11px] font-extrabold shrink-0 shadow-sm">Install</button>
+      <button type="button" onclick="dismissInstallPrompt('android')" class="w-7 h-7 rounded-full text-slate-400 hover:bg-slate-100 flex items-center justify-center shrink-0" aria-label="Close">✕</button>
+    </div>
+
+    <!-- iOS ADD TO HOME SCREEN GUIDE -->
+    <div id="ios-install-guide" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[260] w-[calc(100%-24px)] max-w-sm pwa-banner-in">
+      <div class="bg-white/95 backdrop-blur-xl border border-black/[0.08] rounded-[24px] p-4 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.28)] relative">
+        <button type="button" onclick="dismissInstallPrompt('ios')" class="absolute top-3 right-3 w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-xs font-bold" aria-label="Close">✕</button>
+        <div class="flex items-center gap-3 pr-7 mb-3">
+          <img src="https://i.imgur.com/wliwntu.png" alt="ModMedicalis" class="w-10 h-10 rounded-xl object-contain bg-slate-50 border border-slate-200/70 p-1 shrink-0">
+          <div>
+            <p class="text-xs font-black text-slate-950 leading-tight">Add to Home Screen</p>
+            <p class="text-[10px] text-slate-500 font-medium">Open your library like a native app</p>
+          </div>
+        </div>
+        <div class="bg-slate-50/90 border border-slate-200/60 rounded-2xl p-3 space-y-2.5 text-[11px] text-slate-700 font-semibold">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"/></svg>
+            </span>
+            <span>1. Tap the <strong>Share</strong> icon below</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-lg bg-slate-200/80 text-slate-800 flex items-center justify-center shrink-0">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="4"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+            </span>
+            <span>2. Choose <strong>Add to Home Screen</strong></span>
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-center mt-1.5 ios-arrow-bounce text-blue-600 drop-shadow">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
       </div>
     </div>
 
@@ -707,29 +818,62 @@
       return `LICENSED TO: ${readerState.userEmailLabel.toUpperCase()} | REF: ${readerState.userTransactionId}`;
     }
 
-    // Catalog & Sync
-    async function loadCatalogProducts(force = false) {
-      if (catalogProducts.length > 0 && !force) return catalogProducts;
-      let list = [];
-      try {
-        const snap = await db.collection('products').get();
-        snap.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
-      } catch (e) {
-        console.warn('Products fetch warning:', e);
-      }
-      const b1Idx = list.findIndex(p => p.id === BUILTIN_BLOCK_1.id || (p.name && p.name.toLowerCase().includes('block 1')));
+    // Catalog & Sync (live Firestore `products` always wins over stale library URLs)
+    let productsUnsub = null;
+
+    function normalizeProductDocs(rawList) {
+      const list = rawList.map(d => ({ ...d }));
+      const b1Idx = list.findIndex(p => p.id === BUILTIN_BLOCK_1.id || /\bblock\s*1\b/i.test(p.name || ''));
       if (b1Idx >= 0) {
         const ex = list[b1Idx];
         list[b1Idx] = {
-          ...BUILTIN_BLOCK_1, ...ex,
+          ...BUILTIN_BLOCK_1,
+          ...ex,
+          id: ex.id,
           pdfUrl: ex.pdfUrl || BUILTIN_BLOCK_1.pdfUrl,
-          pdfSections: (Array.isArray(ex.pdfSections) && ex.pdfSections.length) ? ex.pdfSections : [{ title: `${cleanBookTitle(ex.name)} — Complete PDF`, type: 'pdf', url: ex.pdfUrl || BUILTIN_BLOCK_1.pdfUrl, totalPages: ex.pagesCount || 40 }],
+          pdfSections: (Array.isArray(ex.pdfSections) && ex.pdfSections.length)
+            ? ex.pdfSections
+            : [{ title: `${cleanBookTitle(ex.name)} — Complete PDF`, type: 'pdf', url: ex.pdfUrl || BUILTIN_BLOCK_1.pdfUrl, totalPages: ex.pagesCount || 40 }],
           images: (Array.isArray(ex.images) && ex.images.length) ? ex.images : BUILTIN_BLOCK_1.images
         };
       } else {
         list.unshift({ ...BUILTIN_BLOCK_1 });
       }
-      catalogProducts = list;
+      return list;
+    }
+
+    function startProductsLiveSync() {
+      if (productsUnsub) return;
+      productsUnsub = db.collection('products').onSnapshot(snap => {
+        const fresh = [];
+        snap.forEach(doc => fresh.push({ ...doc.data(), id: doc.id }));
+        catalogProducts = normalizeProductDocs(fresh);
+
+        // If a book URL changed while currently open in the viewer, notify the student
+        if (readerState.activeBookId && !document.getElementById('view-reader').classList.contains('hidden')) {
+          const latestCfg = resolveBookConfig(readerState.activeBookId, userLibrary[readerState.activeBookId] || {});
+          const openUrl = readerState.activeSections[readerState.activeSectionIndex]?.url || '';
+          const newUrl = latestCfg.sections[readerState.activeSectionIndex]?.url || '';
+          if (newUrl && openUrl && newUrl !== openUrl) {
+            readerState.activeSections = latestCfg.sections;
+            showSecToast('Book updated — reopening latest version...', 'refresh-cw');
+            loadSpecificSection(readerState.activeSectionIndex);
+          }
+        }
+      }, err => console.warn('Products live sync warning:', err));
+    }
+
+    async function loadCatalogProducts(force = false) {
+      if (catalogProducts.length > 0 && !force) { startProductsLiveSync(); return catalogProducts; }
+      const list = [];
+      try {
+        const snap = await db.collection('products').get();
+        snap.forEach(doc => list.push({ ...doc.data(), id: doc.id }));
+      } catch (e) {
+        console.warn('Products fetch warning:', e);
+      }
+      catalogProducts = normalizeProductDocs(list);
+      startProductsLiveSync();
       return catalogProducts;
     }
 
@@ -738,14 +882,46 @@
       const nameClean = cleanBookTitle(bookData.name || '');
       const nameLow = nameClean.toLowerCase();
       const prod = catalogProducts.find(p => p.id === bookId || (p.name && cleanBookTitle(p.name).toLowerCase() === nameLow)) || {};
-      const m = { ...prod, ...bookData };
-      const cover = (prod.images && prod.images[0]) || m.imageUrl || DEFAULT_COVER;
+      const m = { ...bookData, ...prod }; // `prod` (live catalog) ALWAYS overrides stale `bookData`!
+      const title = cleanBookTitle(prod.name || bookData.name || '');
+      const cover = (Array.isArray(prod.images) && prod.images[0]) || prod.image || bookData.imageUrl || DEFAULT_COVER;
+      const version = String(prod.updatedAt?.toMillis?.() || prod.updatedAt || '');
+      const hasMcq = nameLow.includes('block 4') || idLow.includes('block-4');
 
-      if (Array.isArray(m.pdfSections) && m.pdfSections.length > 0) {
-        return { title: nameClean || cleanBookTitle(prod.name), cover, sections: m.pdfSections.map(s => ({ type: s.type || 'pdf', title: s.title || 'Full Book', url: s.url, totalPages: s.totalPages || m.pagesCount || 0 })), isPdfJs: m.pdfSections.some(s => (s.type || 'pdf') === 'pdf'), totalEstPages: m.pagesCount || 40, hasMcq: nameLow.includes('block 4') || idLow.includes('block-4') };
+      // Priority 1: Live multi-section list from Firestore `products`
+      if (Array.isArray(prod.pdfSections) && prod.pdfSections.length > 0) {
+        return {
+          title, cover, version, hasMcq,
+          sections: prod.pdfSections.map(s => ({ type: s.type || 'pdf', title: s.title || 'Full Book', url: s.url, totalPages: s.totalPages || prod.pagesCount || 0 })),
+          isPdfJs: prod.pdfSections.some(s => (s.type || 'pdf') === 'pdf'),
+          totalEstPages: prod.pagesCount || 40
+        };
       }
-      if (m.pdfUrl) {
-        return { title: nameClean || cleanBookTitle(prod.name), cover, sections: [{ type: 'pdf', title: `${nameClean || 'Full Edition'} (PDF.js HD)`, url: m.pdfUrl, totalPages: m.pagesCount || 0 }], isPdfJs: true, totalEstPages: m.pagesCount || 40, hasMcq: nameLow.includes('block 4') || idLow.includes('block-4') };
+      // Priority 2: Live single PDF URL from Firestore `products`
+      if (prod.pdfUrl) {
+        return {
+          title, cover, version, hasMcq,
+          sections: [{ type: 'pdf', title: `${title || 'Full Edition'} (PDF.js HD)`, url: prod.pdfUrl, totalPages: prod.pagesCount || 0 }],
+          isPdfJs: true,
+          totalEstPages: prod.pagesCount || 40
+        };
+      }
+      // Fallback: Legacy library doc fields (if product doc has no URL)
+      if (Array.isArray(bookData.pdfSections) && bookData.pdfSections.length > 0) {
+        return {
+          title, cover, version, hasMcq,
+          sections: bookData.pdfSections.map(s => ({ type: s.type || 'pdf', title: s.title || 'Full Book', url: s.url, totalPages: s.totalPages || m.pagesCount || 0 })),
+          isPdfJs: bookData.pdfSections.some(s => (s.type || 'pdf') === 'pdf'),
+          totalEstPages: m.pagesCount || 40
+        };
+      }
+      if (bookData.pdfUrl) {
+        return {
+          title, cover, version, hasMcq,
+          sections: [{ type: 'pdf', title: `${title || 'Full Edition'} (PDF.js HD)`, url: bookData.pdfUrl, totalPages: m.pagesCount || 0 }],
+          isPdfJs: true,
+          totalEstPages: m.pagesCount || 40
+        };
       }
       if (idLow === BUILTIN_BLOCK_1.id || nameLow.includes('block 1')) {
         return { title: nameClean || BUILTIN_BLOCK_1.name, cover, sections: BUILTIN_BLOCK_1.pdfSections, isPdfJs: true, totalEstPages: 40, hasMcq: false };
@@ -929,47 +1105,63 @@
       safeIcons();
     }
 
+    function warmBookConnection(url) {
+      if (!url || !url.startsWith('http')) return;
+      try {
+        const origin = new URL(url).origin;
+        if (!document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
+          const lnk = document.createElement('link');
+          lnk.rel = 'preconnect'; lnk.href = origin; lnk.crossOrigin = 'anonymous';
+          document.head.appendChild(lnk);
+        }
+      } catch (_) {}
+    }
+
     function renderLibraryCard(container, bookId, data, isUniversal, uid) {
       userLibrary[bookId] = data;
       const cfg = resolveBookConfig(bookId, data);
       const safeTitleAttr = escapeHtml(cfg.title).replace(/'/g, "\\'");
       const safeId = escapeHtml(bookId);
+      const firstPdfUrl = cfg.sections?.[0]?.type === 'pdf' ? cfg.sections[0].url : '';
       const key = bookId.replace(/[^a-zA-Z0-9_-]/g, '');
 
-      const badgeHtml = cfg.isPdfJs
-        ? `<span class="px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-[9px] font-black uppercase tracking-wider inline-flex items-center gap-1"><i data-lucide="pen-tool" class="w-2.5 h-2.5"></i> HD PDF + Annotate</span>`
-        : `<span class="px-2 py-0.5 bg-slate-100 text-slate-600 border border-slate-200 rounded-lg text-[9px] font-black uppercase tracking-wider inline-flex items-center gap-1"><i data-lucide="book-open" class="w-2.5 h-2.5"></i> E-Book</span>`;
-      const mcqBtn = cfg.hasMcq
-        ? `<button onclick="openMCQPortal('${safeId}','${safeTitleAttr}')" class="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-600 hover:text-white text-[9px] font-extrabold uppercase rounded-lg tracking-wider inline-flex items-center gap-1"><i data-lucide="brain" class="w-2.5 h-2.5"></i> MCQ Portal</button>`
-        : '';
-
       container.insertAdjacentHTML('beforeend', `
-        <div class="group bg-white border border-slate-200/90 hover:border-blue-300 p-5 flex flex-col justify-between hover:shadow-xl transition-all duration-300 rounded-3xl">
-          <div class="flex gap-4 mb-4 items-start">
-            <div class="relative shrink-0 w-20 h-28 bg-slate-900 border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-              <img src="${escapeHtml(cfg.cover)}" alt="${escapeHtml(cfg.title)}" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-              <div class="hidden absolute inset-0 p-2 flex flex-col items-center justify-center text-center bg-gradient-to-br from-red-600 to-slate-900 text-white">
-                <span class="text-[8px] font-black uppercase tracking-widest opacity-80">ModMed</span>
-                <span class="text-[11px] font-black leading-tight mt-1">${escapeHtml(cfg.title.slice(0,18))}</span>
+        <article class="ios-book-card group p-4 sm:p-5 flex flex-col justify-between" onpointerenter="warmBookConnection('${escapeHtml(firstPdfUrl)}')">
+          <div class="flex gap-4 items-center">
+            <div onclick="openBookViewer('${safeId}')" class="cursor-pointer relative shrink-0 w-[78px] h-[108px] rounded-[14px] overflow-hidden bg-slate-900 shadow-[0_8px_18px_-6px_rgba(15,23,42,0.28)] ring-1 ring-black/5">
+              <img src="${escapeHtml(cfg.cover)}" alt="${escapeHtml(cfg.title)}" loading="lazy" onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+              <div class="hidden absolute inset-0 p-2 flex flex-col items-center justify-center text-center bg-gradient-to-br from-rose-500 to-slate-900 text-white">
+                <span class="text-[11px] font-black leading-tight">${escapeHtml(cfg.title.slice(0,22))}</span>
               </div>
+              <div class="absolute inset-y-0 left-0 w-[3px] bg-gradient-to-r from-black/25 to-transparent pointer-events-none"></div>
             </div>
-            <div class="flex-1 flex flex-col justify-between min-h-[112px] min-w-0">
-              <div>
-                <div class="flex flex-wrap gap-1.5 mb-2">${badgeHtml}${mcqBtn}</div>
-                <h3 class="text-sm sm:text-base font-black text-slate-950 line-clamp-2 leading-snug group-hover:text-blue-600">${escapeHtml(cfg.title)}</h3>
-                ${cfg.isPdfJs ? `<p class="text-[10px] text-slate-400 font-bold mt-1">${cfg.totalEstPages || 40} Pages &bull; Pen, Highlighter &amp; Cloud Notes</p>` : ''}
+
+            <div class="flex-1 min-w-0 flex flex-col justify-center">
+              <div class="flex items-center gap-1.5 mb-1">
+                <span class="text-[10px] font-bold text-blue-600">${cfg.isPdfJs ? 'Interactive E-Book' : 'E-Book'}</span>
+                ${cfg.isPdfJs && cfg.totalEstPages ? `<span class="text-[10px] text-slate-300">&bull;</span><span class="text-[10px] font-semibold text-slate-400">${cfg.totalEstPages} pages</span>` : ''}
               </div>
-              <div class="mt-2.5">
-                <p id="prog-txt-${key}" class="text-[10px] font-extrabold ${isUniversal ? 'text-blue-600' : 'text-slate-400'} uppercase tracking-widest mb-1">${isUniversal ? 'Master Access Unlocked' : 'Ready to start'}</p>
-                <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden"><div id="prog-bar-${key}" class="bg-gradient-to-r from-blue-600 to-indigo-600 h-full rounded-full transition-all" style="width:${isUniversal ? '100%' : '0%'}"></div></div>
+              <h3 onclick="openBookViewer('${safeId}')" class="cursor-pointer text-[15px] sm:text-base font-extrabold text-slate-950 line-clamp-2 leading-snug tracking-tight group-hover:text-blue-600 transition-colors">${escapeHtml(cfg.title)}</h3>
+
+              <div class="mt-3">
+                <div class="w-full bg-slate-100 h-1 rounded-full overflow-hidden">
+                  <div id="prog-bar-${key}" class="bg-blue-600 h-full rounded-full transition-all duration-500" style="width:${isUniversal ? '100%' : '0%'}"></div>
+                </div>
+                <p id="prog-txt-${key}" class="text-[11px] font-medium text-slate-400 mt-1.5">${isUniversal ? 'Unlocked' : 'Not started yet'}</p>
               </div>
             </div>
           </div>
-          <div class="pt-3 border-t border-slate-100 flex gap-2 items-center">
-            <button onclick="openBookViewer('${safeId}')" class="flex-1 inline-flex justify-center items-center gap-2 text-xs font-extrabold bg-blue-600 hover:bg-blue-700 text-white px-4 py-3 rounded-xl shadow-md"><span>${cfg.isPdfJs ? 'Open HD Reader' : 'Read E-Book'}</span><i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></button>
-            <button onclick="openReviewModal('${safeId}','${safeTitleAttr}')" class="inline-flex items-center gap-1.5 px-3.5 py-3 bg-slate-50 hover:bg-amber-50 text-slate-600 hover:text-amber-600 border border-slate-200 text-xs font-bold rounded-xl"><i data-lucide="star" class="w-3.5 h-3.5 text-amber-500"></i><span class="hidden sm:inline">Review</span></button>
+
+          <div class="mt-4 pt-3.5 border-t border-slate-100/90 flex items-center gap-2">
+            <button type="button" onclick="openBookViewer('${safeId}')" class="flex-1 h-10 inline-flex justify-center items-center gap-1.5 text-[13px] font-bold bg-slate-950 hover:bg-blue-600 text-white rounded-full transition-colors">
+              <span>Read</span><i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+            ${cfg.hasMcq ? `<button type="button" onclick="openMCQPortal('${safeId}','${safeTitleAttr}')" class="h-10 px-4 inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-full text-xs font-bold transition-colors"><i data-lucide="brain" class="w-3.5 h-3.5"></i><span>MCQs</span></button>` : ''}
+            <button type="button" onclick="openReviewModal('${safeId}','${safeTitleAttr}')" class="w-10 h-10 inline-flex items-center justify-center bg-slate-100 hover:bg-amber-50 text-slate-500 hover:text-amber-500 rounded-full transition-colors" title="Review">
+              <i data-lucide="star" class="w-4 h-4"></i>
+            </button>
           </div>
-        </div>`);
+        </article>`);
 
       if (!isUniversal && uid) {
         db.collection('mod_users').doc(uid).collection('progress').doc(`${bookId}_sec0`).get().then(pd => {
@@ -1079,7 +1271,8 @@
     }
 
     // ==================== PDF.JS VIEWER & SECTION LOADER ====================
-    function openBookViewer(bookId) {
+    async function openBookViewer(bookId) {
+      try { await loadCatalogProducts(true); } catch (_) {}
       const cfg = resolveBookConfig(bookId, userLibrary[bookId] || {});
       readerState.activeBookId = bookId;
       readerState.activeBookData = cfg;
@@ -1184,47 +1377,56 @@
       viewport.className = 'flex flex-col items-center justify-start h-max min-w-full py-6 px-3 sm:px-6 space-y-5 relative z-0';
 
       try {
-        let buffer = null;
-        try {
-          const cache = await caches.open('modmedicalis-pdf-cache-v3');
-          const cached = await cache.match(sec.url);
-          if (cached) {
-            statusText.textContent = 'Opening from device cache...';
-            progressBar.style.width = '100%';
-            buffer = await cached.arrayBuffer();
-          } else {
-            statusText.textContent = 'Downloading Ultra-HD PDF...';
-            const res = await fetch(sec.url, { mode: 'cors' });
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            const total = parseInt(res.headers.get('content-length') || '0', 10);
-            const rdr = res.body?.getReader?.();
-            if (rdr) {
-              const chunks = []; let loaded = 0;
-              while (true) {
-                const { done, value } = await rdr.read();
-                if (done) break;
-                chunks.push(value); loaded += value.length;
-                if (total > 0) {
-                  const pct = Math.min(100, Math.round((loaded / total) * 100));
-                  progressBar.style.width = `${pct}%`;
-                  statusText.textContent = `Downloading Ultra-HD PDF... ${pct}%`;
-                } else {
-                  progressBar.style.width = '65%';
-                  statusText.textContent = `Downloading... ${(loaded / 1048576).toFixed(1)} MB`;
-                }
-              }
-              const merged = new Uint8Array(loaded); let off = 0;
-              for (const c of chunks) { merged.set(c, off); off += c.length; }
-              buffer = merged.buffer;
-            } else buffer = await res.arrayBuffer();
-            cache.put(sec.url, new Response(buffer.slice(0), { headers: { 'Content-Type': 'application/pdf' } })).catch(() => {});
-          }
-        } catch (ce) { console.warn('Cache/stream fallback:', ce); }
+        const cache = await caches.open('modmedicalis-pdf-cache-v3').catch(() => null);
+        const urlKey = `pdf_cached_url_${getBookSectionKey()}`;
+        const verKey = `pdf_cached_ver_${getBookSectionKey()}`;
+        const prevUrl = safeLSGet(urlKey);
+        const prevVer = safeLSGet(verKey);
+        const curVer = `${sec.url}|${readerState.activeBookData?.version || ''}`;
 
-        statusText.textContent = 'Preparing pages & annotations...';
-        const pdf = buffer
-          ? await pdfjsLib.getDocument({ data: buffer }).promise
-          : await pdfjsLib.getDocument({ url: sec.url, withCredentials: false }).promise;
+        if (cache) {
+          if (prevUrl && prevUrl !== sec.url) await cache.delete(prevUrl).catch(() => {});
+          if (prevVer && prevVer !== curVer) await cache.delete(sec.url).catch(() => {});
+        }
+
+        const cached = (cache && prevVer === curVer) ? await cache.match(sec.url).catch(() => null) : null;
+        let pdf = null;
+
+        if (cached) {
+          statusText.textContent = 'Opening...';
+          progressBar.style.width = '90%';
+          const buf = await cached.arrayBuffer();
+          pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+        } else {
+          // Stream chunks via Range requests so Page 1 renders immediately without waiting for full file
+          statusText.textContent = 'Opening first page...';
+          const loadingTask = pdfjsLib.getDocument({
+            url: sec.url,
+            withCredentials: false,
+            rangeChunkSize: 524288,
+            disableAutoFetch: false,
+            disableStream: false
+          });
+          loadingTask.onProgress = (p) => {
+            if (p.total > 0) {
+              const pct = Math.min(98, Math.round((p.loaded / p.total) * 100));
+              progressBar.style.width = `${pct}%`;
+            } else {
+              progressBar.style.width = '45%';
+            }
+          };
+          pdf = await loadingTask.promise;
+
+          // Silently store full copy in background for instant offline opens next time
+          if (cache) {
+            const bgUrl = sec.url, bgVer = curVer, bgUK = urlKey, bgVK = verKey;
+            setTimeout(() => {
+              fetch(bgUrl, { mode: 'cors' })
+                .then(r => r.ok ? cache.put(bgUrl, r.clone()).then(() => { safeLSSet(bgUK, bgUrl); safeLSSet(bgVK, bgVer); }) : null)
+                .catch(() => {});
+            }, 1800);
+          }
+        }
 
         readerState.activePdf = pdf;
         readerState.totalPages = pdf.numPages;
@@ -1270,10 +1472,11 @@
       pageObserver = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
           const w = entry.target, pNum = parseInt(w.dataset.pageNum, 10);
+          const keepWindow = readerState.zoom > 1.4 ? 2 : 4;
           if (entry.isIntersecting) renderSinglePage(pdf, pNum, w);
-          else if (Math.abs(pNum - readerState.currentPage) > 6) releasePageMemory(w);
+          else if (Math.abs(pNum - readerState.currentPage) > keepWindow) releasePageMemory(w);
         });
-      }, { root: scrollEl, rootMargin: '900px 0px', threshold: 0.01 });
+      }, { root: scrollEl, rootMargin: '450px 250px', threshold: 0.01 });
 
       document.querySelectorAll('.page-wrapper').forEach(w => pageObserver.observe(w));
       scrollEl.onscroll = () => {
@@ -1314,16 +1517,28 @@
         wrapper.dataset.aspect = aspect; applyWrapperDimensions(wrapper, aspect);
         const cssW = Math.round(readerState.baseWidth * readerState.zoom), cssH = Math.round(cssW / aspect);
         const displayScale = cssW / origVp.width;
-        const dpr = Math.min(window.devicePixelRatio || 1.5, 2.25);
-        const renderVp = page.getViewport({ scale: displayScale * dpr, rotation: readerState.rotation });
+
+        // Hard GPU memory cap prevents browser crashes at 200%-300% zoom
+        const isMobile = window.innerWidth < 768;
+        const maxSide = isMobile ? 1650 : 2100;
+        const maxArea = isMobile ? 3800000 : 6200000;
+        const wantDpr = Math.min(window.devicePixelRatio || 1.25, isMobile ? 1.65 : 2.0);
+        let safeScale = displayScale * wantDpr;
+        if (origVp.width * safeScale > maxSide) safeScale = maxSide / origVp.width;
+        if (origVp.height * safeScale > maxSide) safeScale = maxSide / origVp.height;
+        const area = (origVp.width * safeScale) * (origVp.height * safeScale);
+        if (area > maxArea) safeScale *= Math.sqrt(maxArea / area);
+
+        const renderVp = page.getViewport({ scale: safeScale, rotation: readerState.rotation });
         const displayVp = page.getViewport({ scale: displayScale, rotation: readerState.rotation });
+        const bufW = Math.round(renderVp.width), bufH = Math.round(renderVp.height);
 
         wrapper.innerHTML = '';
         const pdfCanvas = document.createElement('canvas');
-        pdfCanvas.className = 'pdf-canvas'; pdfCanvas.width = Math.round(renderVp.width); pdfCanvas.height = Math.round(renderVp.height);
+        pdfCanvas.className = 'pdf-canvas'; pdfCanvas.width = bufW; pdfCanvas.height = bufH;
         wrapper.appendChild(pdfCanvas);
 
-        const task = page.render({ canvasContext: pdfCanvas.getContext('2d'), viewport: renderVp });
+        const task = page.render({ canvasContext: pdfCanvas.getContext('2d', { alpha: false }), viewport: renderVp });
         wrapper._renderTask = task;
         await task.promise;
         if (wrapper.dataset.rendering === 'false') return;
@@ -1339,11 +1554,12 @@
           if (readerState.activeSearchQuery) applySearchMarksInLayer(textLayer, readerState.activeSearchQuery);
         } catch (_) {}
 
+        // Annotation canvases share the capped safe buffer dimensions so zooming never blows RAM
         ['hl-canvas', 'draw-canvas'].forEach(cls => {
-          const c = document.createElement('canvas'); c.className = cls; c.width = Math.round(cssW * dpr); c.height = Math.round(cssH * dpr); wrapper.appendChild(c);
+          const c = document.createElement('canvas'); c.className = cls; c.width = bufW; c.height = bufH; wrapper.appendChild(c);
         });
         const domOv = document.createElement('div'); domOv.className = 'dom-overlay'; wrapper.appendChild(domOv);
-        const ic = document.createElement('canvas'); ic.className = 'interact-canvas'; ic.width = Math.round(cssW * dpr); ic.height = Math.round(cssH * dpr); wrapper.appendChild(ic);
+        const ic = document.createElement('canvas'); ic.className = 'interact-canvas'; ic.width = bufW; ic.height = bufH; wrapper.appendChild(ic);
         const wm = document.createElement('div'); wm.className = 'watermark-layer';
         const wmTxt = escapeHtml(getWatermarkText());
         wm.innerHTML = `<div class="watermark-text text-right">${wmTxt}</div><div class="watermark-text text-left">${wmTxt}</div>`;
@@ -1363,24 +1579,46 @@
     }
 
     let zoomTimer = null;
-    function applyZoomLevel(z) {
+    function applyZoomLevel(z, anchorClientX = null, anchorClientY = null) {
+      const prevZoom = readerState.zoom || 1;
       const c = Math.max(0.5, Math.min(3.0, Math.round(z * 100) / 100));
+      if (c === prevZoom) return;
+
+      const sc = document.getElementById('pdf-scroll-container');
+      const rect = sc.getBoundingClientRect();
+      const ax = anchorClientX !== null ? (anchorClientX - rect.left) : rect.width / 2;
+      const ay = anchorClientY !== null ? (anchorClientY - rect.top) : rect.height / 2;
+      const ratio = c / prevZoom;
+      const targetLeft = (sc.scrollLeft + ax) * ratio - ax;
+      const targetTop = (sc.scrollTop + ay) * ratio - ay;
+
       readerState.zoom = c;
       document.getElementById('zoom-slider').value = c;
       document.getElementById('zoom-percent-label').textContent = `${Math.round(c * 100)}%`;
+
       document.querySelectorAll('.page-wrapper').forEach(w => {
         applyWrapperDimensions(w, parseFloat(w.dataset.aspect || '0.707'));
         const tl = w.querySelector('.textLayer'), rw = parseFloat(w.dataset.renderedWidth || '0');
         if (tl && rw > 0) tl.style.transform = `scale(${(readerState.baseWidth * c) / rw})`;
       });
+
+      // Keep the exact zoomed spot centered (supports free 360° scrolling)
+      sc.scrollLeft = Math.max(0, targetLeft);
+      sc.scrollTop = Math.max(0, targetTop);
+
       clearTimeout(zoomTimer);
       zoomTimer = setTimeout(() => {
         if (!readerState.activePdf) return;
         document.querySelectorAll('.page-wrapper[data-rendered="true"]').forEach(w => {
           const p = parseInt(w.dataset.pageNum, 10);
-          if (Math.abs(p - readerState.currentPage) <= 3) { releasePageMemory(w); renderSinglePage(readerState.activePdf, p, w); }
+          if (Math.abs(p - readerState.currentPage) <= 1) {
+            releasePageMemory(w);
+            renderSinglePage(readerState.activePdf, p, w);
+          } else if (Math.abs(p - readerState.currentPage) > 2) {
+            releasePageMemory(w);
+          }
         });
-      }, 220);
+      }, 320);
     }
     function zoomReader(d) { applyZoomLevel(readerState.zoom + d); }
     function handleZoomSlider(v) { applyZoomLevel(parseFloat(v)); }
@@ -1425,7 +1663,9 @@
         if (e.touches.length === 2 && readerState.tool === 'select' && readerState.pinchStartDist > 0) {
           e.preventDefault();
           const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-          applyZoomLevel(readerState.pinchStartZoom * (dist / readerState.pinchStartDist));
+          const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+          const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+          applyZoomLevel(readerState.pinchStartZoom * (dist / readerState.pinchStartDist), midX, midY);
         }
       }, { passive: false });
       sc.addEventListener('touchend', () => { readerState.pinchStartDist = 0; }, { passive: true });
@@ -1434,13 +1674,30 @@
     // ==================== VECTOR ANNOTATIONS ====================
     const r4 = n => Math.round(n * 10000) / 10000;
     function setReaderTool(t) {
-      readerState.tool = t;
+      // Tapping an already-selected tool unselects it cleanly back to reading/Select mode
+      const next = (t !== 'select' && readerState.tool === t) ? 'select' : t;
+      readerState.tool = next;
+
       document.querySelectorAll('.annot-tool-btn').forEach(b => b.classList.remove('is-active'));
-      document.getElementById(`tool-${t}`)?.classList.add('is-active');
-      if (t === 'highlighter') { if (readerState.brushSize < 12) setBrushSize(20); if (readerState.opacity > 0.55) setBrushOpacity(40); }
-      else if (['pen','line','arrow','rect','ellipse'].includes(t)) { if (readerState.brushSize > 12) setBrushSize(3); if (readerState.opacity < 0.7) setBrushOpacity(100); }
-      document.querySelectorAll('.page-wrapper').forEach(w => { w.classList.toggle('tool-select', t === 'select'); w.classList.toggle('tool-active', t !== 'select'); });
-      if (t !== 'select') document.getElementById('selection-highlight-popover').classList.add('hidden');
+      document.getElementById(`tool-${next}`)?.classList.add('is-active');
+
+      if (next === 'highlighter') { if (readerState.brushSize < 12) setBrushSize(20); if (readerState.opacity > 0.55) setBrushOpacity(40); }
+      else if (['pen','line','arrow','rect','ellipse'].includes(next)) { if (readerState.brushSize > 12) setBrushSize(3); if (readerState.opacity < 0.7) setBrushOpacity(100); }
+
+      document.querySelectorAll('.page-wrapper').forEach(w => { w.classList.toggle('tool-select', next === 'select'); w.classList.toggle('tool-active', next !== 'select'); });
+      if (next !== 'select') document.getElementById('selection-highlight-popover').classList.add('hidden');
+
+      const pill = document.getElementById('active-tool-pill');
+      const labels = { pen:'Pen', highlighter:'Highlighter', line:'Line', arrow:'Arrow', rect:'Rectangle', ellipse:'Circle', text:'Text Box', note:'Sticky Note', eraser:'Eraser' };
+      if (pill) {
+        if (next === 'select') {
+          pill.classList.add('hidden');
+        } else {
+          document.getElementById('active-tool-label').textContent = labels[next] || next;
+          document.getElementById('active-tool-dot').style.backgroundColor = next === 'eraser' ? '#EF4444' : readerState.inkColor;
+          pill.classList.remove('hidden');
+        }
+      }
       updateUndoRedoButtons();
     }
     function setInkColor(hex) {
@@ -2029,10 +2286,66 @@
       e.preventDefault(); showSecToast('Right-click disabled.', 'shield-alert');
     });
     window.addEventListener('beforeunload', () => flushAllDirtyAnnotations());
-    window.addEventListener('DOMContentLoaded', safeIcons);
+    // Web App Install (Google-verified WebAPK on Android + smooth guided prompt on iOS Safari)
+    let deferredInstallPrompt = null;
+
+    function isStandaloneApp() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+    function isDismissedRecently(platform) {
+      const ts = parseInt(safeLSGet(`pwa_dismiss_${platform}`) || '0', 10);
+      return ts > 0 && (Date.now() - ts) < (7 * 24 * 60 * 60 * 1000);
+    }
+    function dismissInstallPrompt(platform) {
+      safeLSSet(`pwa_dismiss_${platform}`, String(Date.now()));
+      document.getElementById(platform === 'ios' ? 'ios-install-guide' : 'android-install-banner')?.classList.add('hidden');
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      if (isStandaloneApp() || isDismissedRecently('android')) return;
+      deferredInstallPrompt = e;
+      setTimeout(() => {
+        if (deferredInstallPrompt && !isStandaloneApp()) {
+          document.getElementById('android-install-banner')?.classList.remove('hidden');
+        }
+      }, 900);
+    });
+
+    async function triggerAndroidInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      try { await deferredInstallPrompt.userChoice; } catch (_) {}
+      deferredInstallPrompt = null;
+      document.getElementById('android-install-banner')?.classList.add('hidden');
+    }
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      document.getElementById('android-install-banner')?.classList.add('hidden');
+      showSecToast('App installed on your device!', 'check-circle');
+    });
+
+    function maybeShowIosGuide() {
+      if (isStandaloneApp() || isDismissedRecently('ios')) return;
+      const ua = window.navigator.userAgent || '';
+      const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+      if (isIOS && isSafari) {
+        setTimeout(() => {
+          if (!isStandaloneApp()) document.getElementById('ios-install-guide')?.classList.remove('hidden');
+        }, 1400);
+      }
+    }
+
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      safeIcons();
+      maybeShowIosGuide();
+    });
   </script>
 </body>
 </html>
-```
-
-If you test this and it shows a specific red message in `#login-alert` (e.g., `permission-denied` or `auth/invalid-credential`), paste that exact message here. Otherwise, let me know once you're in and I'll send the complete updated **`index.html`** with **Block 1 Mind Your Minors (Rs. 300 + autotyped specifications)**, upgraded UI, and matching Firebase sync.
