@@ -1,0 +1,1986 @@
+<!DOCTYPE html>
+<html lang="en" class="overflow-x-hidden max-w-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta http-equiv="X-Content-Type-Options" content="nosniff">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: 'unsafe-inline' 'unsafe-eval' data: blob:; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:;">
+
+  <title>ModMedicalis | Let the Visuals Speak</title>
+
+  <link rel="preconnect" href="https://i.imgur.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com">
+  <link rel="preload" as="image" href="https://i.imgur.com/8C4nTpI.jpeg" fetchpriority="high">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Barlow Condensed"', 'sans-serif'],
+            sans: ['Manrope', 'sans-serif'],
+          },
+          colors: {
+            brand: { red: '#EF4444', redDark: '#DC2626', slate: '#0F172A', gray: '#E2E8F0', light: '#F8FAFC', white: '#FFFFFF' }
+          },
+          boxShadow: {
+            card: '0 6px 24px -6px rgba(15,23,42,0.06)',
+            glow: '0 10px 35px -8px rgba(239,68,68,0.45)',
+            lift: '0 22px 45px -16px rgba(15,23,42,0.14)',
+          },
+          animation: {
+            'float': 'float 6s ease-in-out infinite',
+            'float-delayed': 'float 6s ease-in-out 3s infinite',
+            'shimmer': 'shimmer 2.5s linear infinite',
+          },
+          keyframes: {
+            float: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-10px)' } },
+            shimmer: { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    html { font-size: 16px; scroll-behavior: smooth; }
+    html, body { max-width: 100vw; overflow-x: hidden; overscroll-behavior-x: none; background: #FFFFFF; color: #0F172A; }
+    ::-webkit-scrollbar { width: 8px; background: #F8FAFC; }
+    ::-webkit-scrollbar-thumb { background: #EF4444; border-radius: 99px; }
+    .heading-style { font-weight: 900; text-transform: uppercase; letter-spacing: 0.015em; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .nav-scrolled {
+      background: rgba(255,255,255,0.96) !important;
+      box-shadow: 0 16px 40px -12px rgba(15,23,42,0.12) !important;
+      border-color: rgba(239,68,68,0.22) !important;
+    }
+
+    .highlight { position: relative; display: inline-block; z-index: 1; }
+    .highlight::after { content: ''; position: absolute; bottom: 3px; left: -2%; width: 104%; height: 26%; background: rgba(239,68,68,0.16); z-index: -1; transition: height 0.25s ease; }
+    .highlight:hover::after { height: 92%; }
+
+    .btn-primary { position: relative; overflow: hidden; transition: all 0.25s ease; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 12px 28px -8px rgba(239,68,68,0.45); }
+    .btn-primary:active { transform: translateY(0) scale(0.98); }
+
+    @keyframes marquee { 0% { transform: translateX(0%); } 100% { transform: translateX(-50%); } }
+    @keyframes marquee-reverse { 0% { transform: translateX(-50%); } 100% { transform: translateX(0%); } }
+    .animate-marquee { display: flex; width: max-content; animation: marquee 38s linear infinite; }
+    .animate-marquee-reverse { display: flex; width: max-content; animation: marquee-reverse 38s linear infinite; }
+    .marquee-container:hover .animate-marquee, .marquee-container:hover .animate-marquee-reverse { animation-play-state: paused; }
+
+    .slide-panel { transform: translateX(100%); transition: transform 0.45s cubic-bezier(0.16,1,0.3,1); }
+    .slide-panel.open { transform: translateX(0); }
+
+    .product-slide { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transform: scale(1.06); transition: transform 0.55s cubic-bezier(0.16,1,0.3,1), opacity 0.25s ease; pointer-events: none; z-index: 0; }
+    .product-slide.active { opacity: 1; transform: scale(1); pointer-events: auto; z-index: 10; }
+    .slide-dot { width: 8px; height: 8px; border-radius: 99px; background: rgba(15,23,42,0.28); transition: all 0.25s ease; cursor: pointer; }
+    .slide-dot.active { width: 20px; background: #EF4444; }
+
+    .shimmer-badge { background: linear-gradient(90deg, #EF4444 0%, #FB7185 50%, #EF4444 100%); background-size: 200% 100%; animation: shimmer 2.5s linear infinite; }
+    .checkout-input { width: 100%; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 10px; padding: 0.78rem 1rem; font-size: 0.9rem; font-weight: 700; color: #0F172A; transition: all 0.2s; outline: none; }
+    .checkout-input:focus { background: #FFF; border-color: #EF4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.12); }
+    .checkout-label { display: block; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #64748B; margin-bottom: 0.45rem; }
+    .newsletter-input { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.25); color: #FFF; }
+    .newsletter-input::placeholder { color: rgba(255,255,255,0.65); }
+    .newsletter-input:focus { background: rgba(255,255,255,0.2); border-color: #FFF; outline: none; }
+
+    .scroll-top-btn { position: fixed; bottom: 1.5rem; right: 1.5rem; width: 46px; height: 46px; background: #EF4444; color: #FFF; border-radius: 99px; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 28px -6px rgba(239,68,68,0.45); cursor: pointer; z-index: 45; opacity: 0; pointer-events: none; transition: all 0.25s ease; }
+    .scroll-top-btn.visible { opacity: 1; pointer-events: auto; }
+    .carousel-spacer { flex: 0 0 calc(50vw - 145px); }
+    @media (min-width: 768px) { .carousel-spacer { flex: 0 0 calc(50vw - 230px); } }
+
+    .comp-table th, .comp-table td { padding: 1.15rem 0.75rem; border-bottom: 1px solid #E2E8F0; }
+    .comp-table tr:last-child td { border-bottom: none; }
+
+    @media (max-width: 767px) {
+      input, select, textarea { font-size: 16px !important; }
+      select.checkout-format-select { font-size: 11px !important; padding: 3px 6px !important; }
+      #checkout-view { padding-bottom: 230px !important; }
+      #checkout-summary-card { position: fixed; bottom: 0; left: 0; right: 0; border-top: 2px solid #EF4444; border-radius: 1.5rem 1.5rem 0 0; padding: 0.9rem 1rem !important; margin-bottom: 0 !important; z-index: 50; box-shadow: 0 -10px 40px rgba(15,23,42,0.12); max-height: 215px; overflow-y: auto; }
+      #checkout-summary-card h2 { display: none !important; }
+      #checkout-summary-card #checkout-items { max-height: 76px; overflow-y: auto; margin-bottom: 0.5rem; }
+      .scroll-top-btn { bottom: 1rem; right: 1rem; width: 42px; height: 42px; }
+    }
+  </style>
+</head>
+<body class="antialiased font-sans selection:bg-brand-red selection:text-white">
+
+  <!-- ==================== FLOATING NAVIGATION ==================== -->
+  <div class="fixed top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-50 max-w-7xl mx-auto">
+    <nav id="main-nav" class="w-full px-3 sm:px-6 py-2 grid grid-cols-3 items-center bg-white/88 backdrop-blur-xl border border-slate-200/80 rounded-2xl transition-all duration-300 shadow-[0_8px_30px_-8px_rgba(15,23,42,0.08)]">
+      <!-- Left -->
+      <div class="flex items-center gap-2 justify-start min-w-0">
+        <button onclick="toggleMenuDrawer()" class="p-2 text-brand-slate hover:text-brand-red hover:bg-slate-100 rounded-xl transition-all shrink-0" aria-label="Menu">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+
+        <button id="nav-auth-btn" onclick="window.location.hash='#auth'" class="px-3.5 py-2 bg-slate-100 hover:bg-brand-red hover:text-white text-brand-slate rounded-xl transition-all hidden sm:inline-flex items-center gap-1.5 font-extrabold uppercase tracking-wider text-[11px] shrink-0">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Sign In</span>
+        </button>
+
+        <div id="nav-user-profile" class="hidden relative group cursor-pointer z-50 shrink-0">
+          <button type="button" onclick="window.location.hash='#profile'" class="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 text-brand-slate flex items-center justify-center hover:text-brand-red hover:border-brand-red/40 transition-all" aria-label="Account">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </button>
+          <div class="absolute left-0 top-11 w-56 bg-white border border-slate-200 shadow-2xl rounded-2xl overflow-hidden opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all pointer-events-none group-hover:pointer-events-auto">
+            <div class="p-4 bg-slate-50 border-b border-slate-100">
+              <p class="text-[9px] text-slate-400 font-extrabold uppercase tracking-widest mb-0.5">Signed in as</p>
+              <p class="text-sm font-black text-brand-slate truncate" id="nav-user-name">Student</p>
+            </div>
+            <a href="#profile" class="block px-4 py-3 text-xs font-bold text-brand-slate hover:bg-slate-50 border-b border-slate-100">Account &amp; Orders</a>
+            <a href="https://www.modmedicalis.com/ebooksbymodmedicalis" class="flex items-center justify-between px-4 py-3 text-xs font-black text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border-b border-slate-100">
+              <span>My E-Book Portal</span><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            </a>
+            <button onclick="logoutUser()" class="block w-full text-left px-4 py-3 text-xs font-bold text-brand-red hover:bg-red-50">Sign Out</button>
+          </div>
+        </div>
+
+        <a id="nav-ebook-portal-btn" href="https://www.modmedicalis.com/ebooksbymodmedicalis" class="hidden px-3 sm:px-4 py-2 bg-brand-slate text-white rounded-xl font-black text-[11px] uppercase tracking-wider hover:bg-brand-red transition-all items-center gap-1.5 shrink-0 shadow-sm">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="text-emerald-400 shrink-0"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span class="hidden sm:inline">E-Book Portal</span>
+          <span class="sm:hidden">Portal</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        </a>
+      </div>
+
+      <!-- Center Logo -->
+      <div class="flex justify-center">
+        <a href="#" onclick="navigateToHome(); return false;" class="relative inline-block pr-5 hover:opacity-85 transition-opacity">
+          <img src="https://i.imgur.com/wliwntu.png" alt="ModMedicalis" class="h-10 sm:h-12 md:h-14 w-auto object-contain">
+          <span class="absolute top-0 right-0 font-black text-[9px] text-brand-red leading-none">TM</span>
+        </a>
+      </div>
+
+      <!-- Right -->
+      <div class="flex items-center gap-2 justify-end">
+        <button onclick="toggleSearchDrawer()" class="p-2 text-brand-slate hover:text-brand-red hover:bg-slate-100 rounded-xl transition-all" aria-label="Search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </button>
+        <button onclick="toggleCart()" class="relative p-2 bg-slate-100 hover:bg-brand-red hover:text-white text-brand-slate rounded-xl transition-all" aria-label="Cart">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span id="cart-badge" class="absolute -top-1.5 -right-1.5 bg-brand-red text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full font-black border-2 border-white">0</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- LEFT MENU DRAWER -->
+  <div id="menu-overlay" onclick="toggleMenuDrawer()" class="fixed inset-0 bg-brand-slate/45 backdrop-blur-sm z-[80] hidden opacity-0 transition-opacity duration-300"></div>
+  <aside id="menu-drawer" class="fixed top-0 left-0 h-full w-full sm:w-[320px] bg-white z-[90] flex flex-col -translate-x-full transition-transform duration-300 ease-out shadow-2xl">
+    <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center">
+      <h2 class="font-display heading-style text-2xl text-brand-slate">Menu</h2>
+      <button onclick="toggleMenuDrawer()" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center hover:bg-brand-red hover:text-white font-bold">✕</button>
+    </div>
+    <div class="flex-grow p-6 overflow-y-auto flex flex-col gap-1 font-bold text-brand-slate text-sm">
+      <button onclick="toggleMenuDrawer(); navigateToHome();" class="text-left py-3 border-b border-slate-100 hover:text-brand-red">Home Store</button>
+      <button onclick="toggleMenuDrawer(); navigateToProduct('mind-your-minors-block-1');" class="text-left py-3 border-b border-slate-100 text-brand-red flex items-center justify-between"><span>Block 1 E-Book (Rs. 300)</span><span class="text-[9px] bg-red-50 px-2 py-0.5 rounded-full uppercase">New</span></button>
+      <a href="https://www.modmedicalis.com/ebooksbymodmedicalis" class="py-3 border-b border-slate-100 text-emerald-700 hover:text-emerald-800 flex items-center justify-between"><span>My E-Book Portal</span><span class="w-2 h-2 rounded-full bg-emerald-500"></span></a>
+      <button onclick="toggleMenuDrawer(); window.location.hash='#auth';" class="text-left py-3 border-b border-slate-100 hover:text-brand-red sm:hidden">Sign In / Account</button>
+      <button onclick="toggleMenuDrawer(); navigateToReviews();" class="text-left py-3 border-b border-slate-100 hover:text-brand-red">Student Reviews</button>
+      <button onclick="showPolicyPage('about')" class="text-left py-3 border-b border-slate-100 hover:text-brand-red">About Us</button>
+      <button onclick="showPolicyPage('delivery')" class="text-left py-3 border-b border-slate-100 hover:text-brand-red">Delivery Policy</button>
+      <button onclick="showPolicyPage('return')" class="text-left py-3 border-b border-slate-100 hover:text-brand-red">Return Policy</button>
+      <button onclick="showPolicyPage('privacy')" class="text-left py-3 border-b border-slate-100 hover:text-brand-red">Privacy Policy</button>
+      <button onclick="showPolicyPage('copyright')" class="text-left py-3 border-b border-slate-100 hover:text-brand-red">Copyright Policy</button>
+    </div>
+    <div class="p-6 border-t border-slate-100 bg-slate-50 text-[10px] text-slate-400 uppercase tracking-widest font-extrabold">&copy; 2026 ModMedicalis</div>
+  </aside>
+
+  <!-- RIGHT SEARCH DRAWER -->
+  <div id="search-overlay" onclick="toggleSearchDrawer()" class="fixed inset-0 bg-brand-slate/45 backdrop-blur-sm z-[80] hidden opacity-0 transition-opacity duration-300"></div>
+  <aside id="search-drawer" class="fixed top-0 right-0 h-full w-full sm:w-[370px] bg-white z-[90] flex flex-col translate-x-full transition-transform duration-400 ease-out shadow-2xl">
+    <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center">
+      <h2 class="font-display heading-style text-2xl text-brand-slate">Search Notes</h2>
+      <button onclick="toggleSearchDrawer()" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center hover:bg-brand-red hover:text-white font-bold">✕</button>
+    </div>
+    <div class="p-5 border-b border-slate-100">
+      <div class="relative">
+        <input type="text" id="drawer-search-input" oninput="handleDrawerSearchInput(this.value)" placeholder="Search Block 1, Histology, Minors..." class="w-full bg-slate-50 border border-slate-200 rounded-full px-5 py-3 pr-10 text-xs font-bold outline-none focus:border-brand-red focus:bg-white">
+        <svg class="absolute right-4 top-3.5 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+      </div>
+    </div>
+    <div id="search-results-list" class="flex-grow p-5 overflow-y-auto flex flex-col gap-2.5">
+      <p class="text-xs text-slate-400 font-bold uppercase tracking-widest text-center mt-6">Type to search notes...</p>
+    </div>
+  </aside>
+
+  <!-- POLICY MODAL -->
+  <div id="policy-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-brand-slate/60 backdrop-blur-sm" onclick="closePolicyPage()"></div>
+    <div class="bg-white rounded-3xl w-full max-w-2xl relative z-10 p-6 md:p-8 shadow-2xl max-h-[82vh] overflow-y-auto border-t-4 border-brand-red">
+      <button onclick="closePolicyPage()" class="absolute top-4 right-4 w-8 h-8 bg-slate-100 rounded-full flex items-center justify-center hover:bg-brand-red hover:text-white font-bold">✕</button>
+      <h2 id="policy-title" class="font-display heading-style text-3xl text-brand-slate mb-5">Policy</h2>
+      <div id="policy-content" class="text-sm text-slate-600 leading-relaxed space-y-3 font-medium"></div>
+    </div>
+  </div>
+
+  <!-- SCROLL TO TOP -->
+  <button id="scroll-top" class="scroll-top-btn" onclick="window.scrollTo({top:0, behavior:'smooth'})" aria-label="Scroll to top">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="18 15 12 9 6 15"/></svg>
+  </button>
+
+  <!-- ==================== HOME VIEW ==================== -->
+  <div id="home-view">
+
+    <!-- HERO CAROUSEL -->
+    <section class="relative w-full overflow-hidden bg-white mt-[4.5rem] sm:mt-[5rem]">
+      <div id="hero-carousel" class="relative w-full min-h-[260px] sm:min-h-[380px] md:min-h-[480px] max-h-[76vh]">
+        <div class="absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-white via-white/60 to-transparent z-20 pointer-events-none"></div>
+        <div class="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-white via-white/85 to-transparent z-20 pointer-events-none"></div>
+
+        <!-- Slide 1 -->
+        <div class="hero-slide relative w-full h-full transition-opacity duration-700 opacity-100 z-10 overflow-hidden">
+          <img src="https://i.imgur.com/8C4nTpI.jpeg" alt="Mind Your Minors" fetchpriority="high" class="w-full h-full min-h-[260px] sm:min-h-[380px] md:min-h-[480px] max-h-[76vh] object-cover block">
+          <div class="absolute inset-0 max-w-7xl mx-auto px-5 md:px-10 flex items-end justify-start pb-16 sm:pb-20 z-30">
+            <button onclick="document.getElementById('shop-section').scrollIntoView({behavior:'smooth'}); filterProducts('MIND YOUR MINORS');" class="btn-primary bg-brand-red text-white px-7 sm:px-10 py-3 rounded-full font-display font-black text-lg sm:text-2xl uppercase tracking-wider shadow-glow">Shop Mind Your Minors</button>
+          </div>
+        </div>
+
+        <!-- Slide 2 -->
+        <div class="hero-slide absolute inset-0 w-full h-full transition-opacity duration-700 opacity-0 z-0 overflow-hidden">
+          <img src="https://i.imgur.com/qj8frlQ.jpeg" alt="Histology by Night" loading="lazy" class="w-full h-full object-cover">
+          <div class="absolute inset-0 max-w-7xl mx-auto px-5 md:px-10 flex items-end justify-start pb-16 sm:pb-20 z-30">
+            <button onclick="document.getElementById('shop-section').scrollIntoView({behavior:'smooth'}); filterProducts('HISTOLOGY');" class="btn-primary bg-blue-600 text-white px-7 sm:px-10 py-3 rounded-full font-display font-black text-lg sm:text-2xl uppercase tracking-wider shadow-xl">Histology by Night</button>
+          </div>
+        </div>
+
+        <!-- Slide 3 -->
+        <div class="hero-slide absolute inset-0 w-full h-full transition-opacity duration-700 opacity-0 z-0 overflow-hidden">
+          <img src="https://i.imgur.com/is9EwE1.jpeg" alt="Interactive Preview" loading="lazy" class="w-full h-full object-cover">
+          <div class="absolute inset-0 max-w-7xl mx-auto px-5 md:px-10 flex items-end justify-start pb-16 sm:pb-20 z-30">
+            <button onclick="openPreview()" class="btn-primary bg-amber-500 text-white px-7 sm:px-10 py-3 rounded-full font-display font-black text-lg sm:text-2xl uppercase tracking-wider shadow-xl">See Free Preview</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating Category Tabs -->
+      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-40 flex items-center gap-1.5 p-1.5 bg-white/92 backdrop-blur-xl border border-slate-200 shadow-lift rounded-full max-w-[95vw] overflow-x-auto no-scrollbar">
+        <button onclick="setHeroSlide(0)" class="hero-dot px-4 sm:px-6 py-2 bg-brand-red text-white rounded-full transition-all shrink-0 shadow-sm font-display font-black text-xs sm:text-sm uppercase tracking-wider" data-theme="red">Mind Your Minors</button>
+        <button onclick="setHeroSlide(1)" class="hero-dot px-4 sm:px-6 py-2 bg-transparent text-slate-500 hover:text-brand-slate rounded-full transition-all shrink-0 font-display font-black text-xs sm:text-sm uppercase tracking-wider" data-theme="blue">Histology</button>
+        <button onclick="setHeroSlide(2)" class="hero-dot px-4 sm:px-6 py-2 bg-transparent text-slate-500 hover:text-brand-slate rounded-full transition-all shrink-0 font-display font-black text-xs sm:text-sm uppercase tracking-wider" data-theme="amber">Preview</button>
+      </div>
+    </section>
+
+    <!-- BLOCK 1 NEW LAUNCH SPOTLIGHT STRIP -->
+    <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-2">
+      <div onclick="navigateToProduct('mind-your-minors-block-1')" class="cursor-pointer group bg-gradient-to-r from-slate-900 via-slate-900 to-red-950 text-white rounded-3xl p-5 sm:p-7 shadow-lift border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 overflow-hidden relative">
+        <div class="absolute -right-12 -top-12 w-52 h-52 bg-brand-red/20 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="relative z-10">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span class="shimmer-badge text-white text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full">Just Launched</span>
+            <span class="bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[9px] font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-full">50% Launch Off</span>
+            <span class="bg-blue-500/15 border border-blue-400/30 text-blue-300 text-[9px] font-extrabold uppercase tracking-widest px-2.5 py-1 rounded-full">40-Page Ultra-HD PDF.js</span>
+          </div>
+          <h2 class="font-display heading-style text-2xl sm:text-4xl text-white leading-none">Mind Your Minors — <span class="text-brand-red">Block 1 E-Book</span></h2>
+          <p class="text-xs sm:text-sm text-slate-300 font-medium mt-1.5 max-w-2xl">Full interactive reader with pen, multiply highlighter, text highlights, sticky notes, shapes, bookmarks, search &amp; cloud sync.</p>
+        </div>
+        <div class="relative z-10 flex items-center gap-4 shrink-0">
+          <div class="text-left md:text-right">
+            <span class="block text-[11px] text-slate-400 line-through font-bold">Rs. 600</span>
+            <span class="font-display font-black text-3xl sm:text-4xl text-white leading-none">Rs. 300</span>
+          </div>
+          <span class="inline-flex items-center gap-1.5 bg-brand-red group-hover:bg-white group-hover:text-brand-slate text-white px-5 py-3 rounded-2xl font-black text-xs uppercase tracking-widest transition-all shadow-glow">
+            <span>View Specs</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRUSTED COLLEGES MARQUEE -->
+    <section class="bg-white pt-6 pb-2 text-center">
+      <h3 class="font-extrabold text-[11px] uppercase tracking-[0.2em] text-slate-400 mb-2">Trusted by Students Across</h3>
+      <div class="overflow-hidden w-full marquee-container">
+        <div class="animate-marquee-reverse flex items-center gap-14">
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/qrR2kzE.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/z1j9Fvp.png" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/ESzIDST.png" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/IJDPmHy.png" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/ne1PwvW.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/LP9u13q.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/gCFui4D.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/bDvw8kl.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/dpq6R2n.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/q0veTv4.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/qrR2kzE.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/z1j9Fvp.png" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/ESzIDST.png" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/IJDPmHy.png" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/ne1PwvW.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/LP9u13q.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/gCFui4D.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/bDvw8kl.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/dpq6R2n.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+          <div class="h-16 md:h-24 shrink-0"><img src="https://i.imgur.com/q0veTv4.jpeg" alt="College" class="h-full w-auto object-contain"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHOP SECTION -->
+    <section id="shop-section" class="bg-white pt-8 pb-16 px-4 sm:px-6 border-b border-slate-100">
+      <div class="max-w-7xl mx-auto">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+          <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-red">Visual Medical Library</span>
+            <h2 class="font-display heading-style text-4xl sm:text-5xl text-brand-slate leading-none mt-1">Our Books &amp; E-Books</h2>
+          </div>
+          <div class="flex flex-wrap gap-2" id="product-filters">
+            <button onclick="filterProducts('ALL')" data-filter="ALL" class="filter-btn px-4 py-2 rounded-full bg-brand-slate text-white font-display font-black text-sm uppercase tracking-wider transition-all">All</button>
+            <button onclick="filterProducts('MIND YOUR MINORS')" data-filter="MIND YOUR MINORS" class="filter-btn px-4 py-2 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-display font-black text-sm uppercase tracking-wider transition-all">Mind Your Minors</button>
+            <button onclick="filterProducts('HISTOLOGY')" data-filter="HISTOLOGY" class="filter-btn px-4 py-2 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-display font-black text-sm uppercase tracking-wider transition-all">Histology</button>
+            <button onclick="filterProducts('E-BOOKS')" data-filter="E-BOOKS" class="filter-btn px-4 py-2 rounded-full bg-slate-100 text-slate-600 hover:bg-slate-200 font-display font-black text-sm uppercase tracking-wider transition-all">E-Books</button>
+          </div>
+        </div>
+
+        <div id="shop-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          <!-- Cards injected dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- SUBJECTS MARQUEE -->
+    <div class="overflow-hidden w-full py-3.5 bg-brand-red marquee-container">
+      <div class="animate-marquee flex items-center gap-12">
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/VBI80dg.png" alt="Pathology" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Pathology</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/q4yeUKo.png" alt="Pharmacology" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Pharmacology</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/fmpkEgU.png" alt="Community Medicine" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Community Medicine</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/d1gfm5u.png" alt="Behavioural Sciences" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Behavioural Sciences</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/9QomQTU.png" alt="Aging" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Aging</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/KmNP1qF.png" alt="Surgery" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Surgery</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/WGXqKsC.png" alt="Medicine" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Medicine</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/VBI80dg.png" alt="Pathology" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Pathology</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/q4yeUKo.png" alt="Pharmacology" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Pharmacology</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/fmpkEgU.png" alt="Community Medicine" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Community Medicine</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/d1gfm5u.png" alt="Behavioural Sciences" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Behavioural Sciences</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/9QomQTU.png" alt="Aging" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Aging</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/KmNP1qF.png" alt="Surgery" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Surgery</span></div>
+        <div class="flex items-center gap-3 shrink-0"><img src="https://i.imgur.com/WGXqKsC.png" alt="Medicine" class="h-12 md:h-16 object-contain"><span class="font-display font-black text-2xl md:text-3xl text-white uppercase tracking-wider">Medicine</span></div>
+      </div>
+    </div>
+
+    <!-- COMPARISON SLIDER -->
+    <section class="bg-brand-light py-20 px-5">
+      <div class="max-w-4xl mx-auto text-center mb-10">
+        <span class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-red">Visual Learning Advantage</span>
+        <h2 class="font-display heading-style text-4xl sm:text-6xl text-brand-slate leading-none mt-2">Swipe to See <span class="text-brand-red">The Difference</span></h2>
+      </div>
+      <div id="comparison-container" class="max-w-[420px] mx-auto rounded-3xl overflow-hidden shadow-lift relative aspect-[210/297] border-4 border-white bg-white select-none cursor-ew-resize" style="touch-action: pan-y;">
+        <img src="https://i.imgur.com/4taDGn0.jpeg" alt="ModMedicalis Notes" class="absolute inset-0 w-full h-full object-cover pointer-events-none">
+        <div id="before-slide" class="absolute inset-0 z-10 overflow-hidden pointer-events-none" style="width: 50%;">
+          <img id="before-slide-img" src="https://i.imgur.com/hJ4bq64.jpeg" alt="Traditional Book" class="absolute inset-0 h-full object-cover left-0 max-w-none pointer-events-none" style="width: 420px;">
+        </div>
+        <span class="absolute top-4 left-4 z-20 bg-white/95 px-3 py-1 rounded-full font-extrabold text-[10px] uppercase tracking-widest text-brand-slate shadow-sm pointer-events-none">Traditional</span>
+        <span class="absolute top-4 right-4 z-20 bg-brand-red px-3 py-1 rounded-full font-extrabold text-[10px] uppercase tracking-widest text-white shadow-sm pointer-events-none">ModMedicalis</span>
+        <div id="slider-bar" class="absolute top-0 bottom-0 w-1 bg-white pointer-events-none z-20 shadow-[0_0_15px_rgba(0,0,0,0.35)]" style="left: 50%;">
+          <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-brand-red flex items-center justify-center text-white shadow-md border-4 border-white">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3"/></svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STUDENT REVIEWS -->
+    <section class="bg-white py-20 px-5 border-b border-slate-100">
+      <div class="max-w-7xl mx-auto">
+        <div class="text-center mb-12">
+          <div class="inline-flex items-center gap-1.5 px-3.5 py-1 bg-red-50 border border-red-100 text-brand-red rounded-full font-extrabold text-[10px] uppercase tracking-widest mb-3">★ Verified Student Feedback</div>
+          <h2 class="font-display heading-style text-4xl sm:text-6xl text-brand-slate leading-none">What <span class="text-brand-red">Students Say</span></h2>
+          <p class="text-slate-500 text-sm sm:text-base font-semibold mt-2">Trusted by 500+ medical students across UHS affiliated colleges</p>
+        </div>
+        <div id="homepage-reviews-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="col-span-full text-center text-slate-400 font-bold py-10 animate-pulse uppercase text-xs tracking-widest">Loading student reviews...</div>
+        </div>
+        <div class="text-center mt-10">
+          <button onclick="navigateToReviews()" class="btn-primary inline-flex items-center gap-2 bg-brand-slate text-white px-9 py-3.5 rounded-full font-black text-xs uppercase tracking-widest hover:bg-brand-red">
+            <span>Read All Verified Reviews</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIDEO CAROUSEL -->
+    <section class="bg-brand-light py-20 overflow-hidden border-b border-slate-200/70">
+      <div class="text-center mb-10 px-5">
+        <h2 class="font-display heading-style text-4xl sm:text-6xl text-brand-slate leading-none">See Them <span class="text-brand-red">In Action</span></h2>
+        <p class="text-slate-500 font-semibold text-sm mt-2">Real mnemonic blocks &amp; visual layouts</p>
+      </div>
+      <div id="mockup-carousel" class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar items-center py-4 gap-5 w-full">
+        <div class="carousel-spacer shrink-0"></div>
+        <div class="carousel-item snap-center shrink-0 w-[290px] md:w-[460px] h-[500px] md:h-[700px] transition-all duration-500 transform scale-90 opacity-60 rounded-3xl overflow-hidden shadow-2xl border-2 border-white bg-black">
+          <video src="https://modmedicalis.online/24543d02ca2c44e7ae4ad038d12d1965.mp4" loop playsinline muted preload="metadata" crossorigin="anonymous" class="w-full h-full object-cover"></video>
+        </div>
+        <div class="carousel-item snap-center shrink-0 w-[290px] md:w-[460px] h-[500px] md:h-[700px] transition-all duration-500 transform scale-100 opacity-100 rounded-3xl overflow-hidden shadow-2xl border-2 border-brand-red/30 bg-black">
+          <video src="https://modmedicalis.online/edaa1f6151a24630a1c6b63ebe7f59e9.mov" loop playsinline muted preload="metadata" crossorigin="anonymous" class="w-full h-full object-cover"></video>
+        </div>
+        <div class="carousel-item snap-center shrink-0 w-[290px] md:w-[460px] h-[500px] md:h-[700px] transition-all duration-500 transform scale-90 opacity-60 rounded-3xl overflow-hidden shadow-2xl border-2 border-white bg-black">
+          <video src="https://modmedicalis.online/24543d02ca2c44e7ae4ad038d12d1965.mp4" loop playsinline muted preload="metadata" crossorigin="anonymous" class="w-full h-full object-cover"></video>
+        </div>
+        <div class="carousel-spacer shrink-0"></div>
+      </div>
+    </section>
+
+    <!-- BENEFITS TABLE -->
+    <section class="bg-white py-20 px-5">
+      <div class="max-w-2xl mx-auto bg-white rounded-3xl p-6 sm:p-10 shadow-lift border border-slate-100">
+        <table class="w-full text-left comp-table">
+          <thead>
+            <tr>
+              <th class="w-1/2 text-[11px] text-slate-400 font-extrabold uppercase tracking-wider">Benefits</th>
+              <th class="w-1/4 text-center"><span class="inline-block text-[11px] font-black text-white uppercase bg-brand-red px-3.5 py-1 rounded-full">ModMed</span></th>
+              <th class="w-1/4 text-center text-[11px] text-slate-400 font-extrabold uppercase tracking-wider">Others</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="text-sm font-extrabold text-brand-slate">Colourful Illustrations</td><td class="text-center"><span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-brand-red text-white font-bold text-xs">✓</span></td><td class="text-center text-slate-300 font-bold">✕</td></tr>
+            <tr><td class="text-sm font-extrabold text-brand-slate">Mnemonics &amp; Visual Memory</td><td class="text-center"><span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-brand-red text-white font-bold text-xs">✓</span></td><td class="text-center text-slate-300 font-bold">✕</td></tr>
+            <tr><td class="text-sm font-extrabold text-brand-slate">Entire Topic in 1–2 Pages</td><td class="text-center"><span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-brand-red text-white font-bold text-xs">✓</span></td><td class="text-center text-slate-300 font-bold">✕</td></tr>
+            <tr><td class="text-sm font-extrabold text-brand-slate">Interactive Highlight &amp; Cloud Notes</td><td class="text-center"><span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-brand-red text-white font-bold text-xs">✓</span></td><td class="text-center text-slate-300 font-bold">✕</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- HIGHLIGHTED STATEMENT -->
+    <section class="bg-brand-light py-24 px-5 relative overflow-hidden">
+      <div class="max-w-5xl mx-auto text-center relative z-10">
+        <h2 class="font-display heading-style text-4xl sm:text-6xl lg:text-7xl leading-[0.94] text-brand-slate">
+          Mnemonic-Led <span class="highlight">Creative Direction</span> To Crush Your Exams &amp; Build Clinical Memory
+        </h2>
+      </div>
+      <div class="absolute top-12 left-8 bg-white rounded-2xl shadow-lift p-5 border border-slate-100 animate-float hidden lg:block">
+        <div class="text-[10px] text-slate-400 font-extrabold uppercase tracking-widest">Time Saved</div>
+        <div class="font-display font-black text-4xl text-brand-red">7.5X</div>
+      </div>
+      <div class="absolute bottom-12 right-8 bg-white rounded-2xl shadow-lift p-5 border border-slate-100 animate-float-delayed hidden lg:block">
+        <div class="text-[10px] text-slate-400 font-extrabold uppercase tracking-widest">Subjects Merged</div>
+        <div class="font-display font-black text-4xl text-brand-red">5-IN-1</div>
+      </div>
+    </section>
+
+    <!-- STATS -->
+    <section id="stats-section" class="bg-brand-slate py-24 px-5">
+      <div class="max-w-5xl mx-auto grid grid-cols-2 gap-8 md:gap-20 text-center">
+        <div>
+          <div class="font-display font-black text-6xl sm:text-8xl leading-none text-white"><span class="stat-number" data-target="300">0</span>+</div>
+          <div class="inline-block font-extrabold text-[11px] text-white bg-brand-red px-5 py-2 rounded-full uppercase tracking-widest mt-4">Books Sold</div>
+        </div>
+        <div>
+          <div class="font-display font-black text-6xl sm:text-8xl leading-none text-white"><span class="stat-number" data-target="20">0</span>+</div>
+          <div class="inline-block font-extrabold text-[11px] text-white bg-brand-red px-5 py-2 rounded-full uppercase tracking-widest mt-4">Medical Colleges</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONVERGING SUBJECTS (Responsive Mobile + Desktop!) -->
+    <section class="bg-white py-20 px-5" id="converge-section">
+      <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-10 md:hidden">
+          <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-red">All In One Book</span>
+          <h2 class="font-display heading-style text-4xl text-brand-slate mt-1">Mind Your Minors</h2>
+          <div class="grid grid-cols-2 gap-3 mt-6">
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 font-display font-black text-lg text-brand-slate uppercase">Pharmacology</div>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 font-display font-black text-lg text-brand-slate uppercase">Pathology</div>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 font-display font-black text-lg text-brand-slate uppercase">Community Med</div>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 font-display font-black text-lg text-brand-slate uppercase">Behavioural Sci</div>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 font-display font-black text-lg text-brand-slate uppercase">Aging</div>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 font-display font-black text-lg text-brand-slate uppercase">Surgery &amp; Med</div>
+          </div>
+        </div>
+
+        <div class="hidden md:block relative w-full aspect-square max-w-[740px] mx-auto">
+          <div class="absolute inset-0 flex items-center justify-center z-30">
+            <div class="bg-white px-10 py-8 rounded-3xl shadow-lift border-2 border-brand-red/25 text-center">
+              <div class="font-display heading-style text-4xl leading-none text-brand-red">Mind Your</div>
+              <div class="font-display heading-style text-6xl leading-none text-brand-slate mt-1">Minors</div>
+              <div class="mt-4 font-extrabold text-[11px] text-slate-400 uppercase tracking-[0.2em]">All In One Book</div>
+            </div>
+          </div>
+          <div class="absolute inset-0 border border-brand-red/10 rounded-full animate-[spin_60s_linear_infinite]"></div>
+          <div class="absolute inset-12 border border-dashed border-brand-red/20 rounded-full animate-[spin_40s_linear_infinite_reverse]"></div>
+          <div class="subject-node absolute top-[12%] left-1/2 -translate-x-1/2"><div class="bg-white px-6 py-3 rounded-xl shadow-card border-2 border-brand-red font-display font-black text-xl uppercase">Pharmacology</div></div>
+          <div class="subject-node absolute top-[35%] left-[8%]"><div class="bg-white px-6 py-3 rounded-xl shadow-card border-2 border-brand-red font-display font-black text-xl uppercase">Pathology</div></div>
+          <div class="subject-node absolute top-[35%] right-[8%]"><div class="bg-white px-6 py-3 rounded-xl shadow-card border-2 border-brand-red font-display font-black text-xl uppercase">Community Med</div></div>
+          <div class="subject-node absolute top-[64%] left-[12%]"><div class="bg-white px-6 py-3 rounded-xl shadow-card border-2 border-brand-red font-display font-black text-xl uppercase">Behavioural Sci</div></div>
+          <div class="subject-node absolute top-[64%] right-[12%]"><div class="bg-white px-6 py-3 rounded-xl shadow-card border-2 border-brand-red font-display font-black text-xl uppercase">Aging</div></div>
+          <div class="subject-node absolute bottom-[12%] left-[24%]"><div class="bg-white px-6 py-3 rounded-xl shadow-card border-2 border-brand-red font-display font-black text-xl uppercase">Surgery</div></div>
+          <div class="subject-node absolute bottom-[12%] right-[24%]"><div class="bg-white px-6 py-3 rounded-xl shadow-card border-2 border-brand-red font-display font-black text-xl uppercase">Medicine</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DYNAMIC TEAM -->
+    <section id="dynamic-team-section" class="bg-brand-light py-20 px-5 hidden">
+      <div class="max-w-6xl mx-auto">
+        <div class="text-center mb-14">
+          <h2 class="font-display heading-style text-4xl sm:text-6xl text-brand-slate">Meet The <span class="text-brand-red">Team</span></h2>
+          <p class="font-bold text-slate-400 uppercase tracking-widest text-xs mt-2">Bridging medical accuracy with visual design</p>
+        </div>
+        <div id="dynamic-team-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"></div>
+      </div>
+    </section>
+
+    <!-- TRUST STRIP -->
+    <section class="bg-brand-light border-y border-slate-200 py-10 px-5">
+      <div class="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-5 text-center">
+        <div class="p-3"><div class="w-12 h-12 mx-auto bg-white rounded-2xl flex items-center justify-center shadow-card mb-2.5 text-brand-red">🚚</div><div class="font-extrabold text-sm">Fast Delivery</div><div class="text-xs text-slate-500">2–4 days across Punjab</div></div>
+        <div class="p-3"><div class="w-12 h-12 mx-auto bg-white rounded-2xl flex items-center justify-center shadow-card mb-2.5 text-brand-red">⚡</div><div class="font-extrabold text-sm">Instant E-Books</div><div class="text-xs text-slate-500">Interactive PDF.js Portal</div></div>
+        <div class="p-3"><div class="w-12 h-12 mx-auto bg-white rounded-2xl flex items-center justify-center shadow-card mb-2.5 text-brand-red">🛡️</div><div class="font-extrabold text-sm">UHS Aligned</div><div class="text-xs text-slate-500">100% pattern matched</div></div>
+        <div class="p-3"><div class="w-12 h-12 mx-auto bg-white rounded-2xl flex items-center justify-center shadow-card mb-2.5 text-brand-red">⭐</div><div class="font-extrabold text-sm">Student Loved</div><div class="text-xs text-slate-500">4.75/5 average rating</div></div>
+      </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="bg-brand-slate text-white py-16 px-5">
+      <div class="max-w-6xl mx-auto">
+        <div class="bg-gradient-to-br from-brand-red to-red-700 rounded-3xl p-7 sm:p-10 mb-14 grid md:grid-cols-2 gap-6 items-center">
+          <div>
+            <h3 class="font-display heading-style text-3xl sm:text-4xl leading-tight mb-2">Join 500+ Students Crushing Exams</h3>
+            <p class="text-white/90 text-sm font-medium">Get exam tips, new block releases, and ambassador codes straight to your inbox.</p>
+          </div>
+          <form onsubmit="event.preventDefault(); this.reset(); alert('Subscribed!');" class="flex flex-col sm:flex-row gap-3">
+            <input type="email" required placeholder="your@email.com" class="newsletter-input flex-1 px-4 py-3.5 rounded-xl font-bold text-sm">
+            <button type="submit" class="bg-white text-brand-red px-7 py-3.5 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-brand-slate hover:text-white transition-colors">Subscribe</button>
+          </form>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-10 mb-12">
+          <div class="md:col-span-2">
+            <img src="https://i.imgur.com/wliwntu.png" alt="ModMedicalis" class="h-12 w-auto bg-white/95 p-2 rounded-xl mb-4">
+            <p class="text-slate-400 text-sm leading-relaxed max-w-sm">ModMedicalis transforms pathology, pharmacology &amp; minor subjects into hyper-visual mnemonic blocks and interactive PDF.js e-books built for modern medical students.</p>
+          </div>
+          <div>
+            <h4 class="font-display heading-style text-xl mb-4">Shop</h4>
+            <ul class="space-y-2.5 text-sm font-bold text-slate-400">
+              <li><button onclick="navigateToHome(); setTimeout(()=>document.getElementById('shop-section').scrollIntoView({behavior:'smooth'}),100);" class="hover:text-brand-red">All Notes</button></li>
+              <li><button onclick="navigateToProduct('mind-your-minors-block-1')" class="hover:text-brand-red">Block 1 E-Book (Rs. 300)</button></li>
+              <li><button onclick="navigateToReviews()" class="hover:text-brand-red">Student Reviews</button></li>
+            </ul>
+          </div>
+          <div>
+            <h4 class="font-display heading-style text-xl mb-4">Support</h4>
+            <ul class="space-y-2.5 text-sm font-bold text-slate-400">
+              <li><a href="https://www.modmedicalis.com/ebooksbymodmedicalis" class="text-emerald-400 hover:underline">Open E-Book Portal</a></li>
+              <li><a href="mailto:modmedicalis@gmail.com" class="hover:text-brand-red">modmedicalis@gmail.com</a></li>
+            </ul>
+          </div>
+        </div>
+        <div class="border-t border-white/10 pt-6 text-center md:text-left text-xs font-bold text-slate-500 uppercase tracking-widest">&copy; 2026 ModMedicalis. All rights reserved.</div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== REVIEWS VIEW ==================== -->
+  <div id="reviews-view" class="hidden bg-brand-light min-h-screen">
+    <div class="max-w-6xl mx-auto px-5 py-10 pt-28">
+      <button onclick="navigateToHome()" class="inline-flex items-center gap-2 text-slate-500 hover:text-brand-red font-bold text-xs uppercase tracking-widest mb-8">← Back to Home</button>
+      <div class="text-center mb-12">
+        <h1 class="font-display heading-style text-5xl sm:text-6xl text-brand-slate">Student <span class="text-brand-red">Reviews</span></h1>
+        <p class="text-slate-500 font-bold text-xs uppercase tracking-widest mt-2">Verified feedback from UHS medical students</p>
+      </div>
+      <div id="all-reviews-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6 pb-16"></div>
+    </div>
+  </div>
+
+  <!-- ==================== PRODUCT DETAIL VIEW ==================== -->
+  <div id="product-view" class="hidden bg-white min-h-screen">
+    <div class="max-w-6xl mx-auto px-5 py-8 pt-24 sm:pt-28">
+      <button onclick="navigateToHome()" class="inline-flex items-center gap-1.5 text-slate-500 hover:text-brand-red font-extrabold text-xs uppercase tracking-widest mb-6">← Back to Store</button>
+
+      <div class="grid lg:grid-cols-[40%_56%] gap-8 lg:gap-12 mb-16 items-start">
+        <!-- Gallery -->
+        <div class="flex flex-col gap-3 max-w-[360px] mx-auto w-full">
+          <div class="relative rounded-3xl overflow-hidden bg-slate-50 aspect-[210/297] border border-slate-200/80 shadow-lift group w-full">
+            <div id="product-slides" class="relative w-full h-full"></div>
+            <button onclick="changeSlide(-1)" class="hidden md:flex absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/95 rounded-full items-center justify-center shadow-lg hover:bg-brand-red hover:text-white z-20 opacity-0 group-hover:opacity-100 transition-all">‹</button>
+            <button onclick="changeSlide(1)" class="hidden md:flex absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 bg-white/95 rounded-full items-center justify-center shadow-lg hover:bg-brand-red hover:text-white z-20 opacity-0 group-hover:opacity-100 transition-all">›</button>
+            <div id="slide-dots" class="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 z-20"></div>
+          </div>
+          <div id="product-thumbnails" class="grid grid-cols-5 gap-2"></div>
+        </div>
+
+        <!-- Product Info -->
+        <div class="flex flex-col">
+          <div class="flex flex-wrap items-center gap-2 mb-3">
+            <span id="product-coming-soon-badge" class="hidden shimmer-badge text-white font-black text-[9px] uppercase px-3 py-1 rounded-full tracking-widest">Coming Soon</span>
+            <span id="product-type-badge" class="hidden bg-blue-50 border border-blue-200 text-blue-700 font-black text-[10px] uppercase px-3 py-1 rounded-full tracking-wider">Interactive PDF.js E-Book</span>
+            <span id="product-discount-badge" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-700 font-black text-[10px] uppercase px-3 py-1 rounded-full tracking-wider">50% OFF</span>
+          </div>
+          <h1 id="product-detail-name" class="font-display heading-style text-4xl sm:text-5xl text-brand-slate leading-tight mb-3"></h1>
+          <div class="flex items-baseline gap-3 mb-4">
+            <span id="product-detail-price" class="font-black text-3xl sm:text-4xl text-brand-red"></span>
+            <span id="product-detail-original" class="text-lg text-slate-400 line-through font-bold"></span>
+          </div>
+          <p id="product-detail-short" class="text-slate-600 font-medium leading-relaxed text-sm sm:text-[15px] mb-6"></p>
+
+          <div id="product-format-container" class="mb-6"></div>
+
+          <div class="flex flex-col sm:flex-row gap-3 mb-5" id="product-action-buttons"></div>
+
+          <button onclick="openPreview()" class="self-start inline-flex items-center gap-2 text-brand-red font-extrabold text-xs uppercase tracking-widest hover:underline mb-7">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            Free Sample Preview
+          </button>
+
+          <!-- Interactive Reader Features Box (auto-shown for E-Book titles) -->
+          <div id="product-reader-features" class="hidden bg-slate-900 text-white rounded-2xl p-5 mb-4">
+            <p class="text-[10px] font-black uppercase tracking-widest text-blue-400 mb-3">Included Interactive PDF.js Reader Features</p>
+            <div class="grid grid-cols-2 gap-2.5 text-xs font-semibold text-slate-200">
+              <span>✓ Freehand Pen &amp; Colors</span>
+              <span>✓ Multiply Highlighter</span>
+              <span>✓ One-Tap Text Highlight</span>
+              <span>✓ Lines, Arrows &amp; Shapes</span>
+              <span>✓ Sticky Notes &amp; Text Boxes</span>
+              <span>✓ Undo / Redo &amp; Eraser</span>
+              <span>✓ Full-Text Search &amp; Bookmarks</span>
+              <span>✓ Night Mode &amp; Cloud Sync</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Autotyped Specifications Grid -->
+      <div class="mb-14">
+        <h2 class="font-display heading-style text-3xl text-brand-slate mb-5">Book Specifications</h2>
+        <div id="product-specs-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- About These Notes -->
+      <div class="max-w-3xl mb-16">
+        <h2 class="font-display heading-style text-3xl text-brand-slate mb-4">About These Notes</h2>
+        <div class="bg-brand-light p-6 sm:p-8 rounded-3xl border border-slate-200/70">
+          <p id="product-detail-description" class="text-slate-600 font-medium leading-relaxed text-sm whitespace-pre-line"></p>
+        </div>
+      </div>
+
+      <!-- Reviews -->
+      <div class="mb-16">
+        <h2 class="font-display heading-style text-3xl text-brand-slate mb-6">Student Reviews</h2>
+        <div id="leave-review-container" class="max-w-2xl bg-brand-light rounded-3xl p-6 border border-slate-200 mb-8 hidden">
+          <h3 class="font-display heading-style text-xl text-brand-slate">Leave a Verified Review</h3>
+          <form onsubmit="submitProductReview(event)" class="space-y-4 mt-3">
+            <input type="hidden" id="review-rating" value="5">
+            <div class="flex gap-1" id="star-rating-selector">
+              <button type="button" data-rating="1" class="star-btn text-amber-400 w-6 h-6">★</button>
+              <button type="button" data-rating="2" class="star-btn text-amber-400 w-6 h-6">★</button>
+              <button type="button" data-rating="3" class="star-btn text-amber-400 w-6 h-6">★</button>
+              <button type="button" data-rating="4" class="star-btn text-amber-400 w-6 h-6">★</button>
+              <button type="button" data-rating="5" class="star-btn text-amber-400 w-6 h-6">★</button>
+            </div>
+            <textarea id="review-text" required rows="3" class="checkout-input !bg-white resize-none" placeholder="Share your experience with these notes..."></textarea>
+            <button type="submit" id="submit-review-btn" class="bg-brand-slate text-white px-6 py-2.5 rounded-xl font-black uppercase tracking-widest text-xs hover:bg-brand-red">Submit Review</button>
+            <p id="review-msg" class="text-xs font-bold hidden"></p>
+          </form>
+        </div>
+        <div id="product-detail-reviews" class="grid grid-cols-1 md:grid-cols-3 gap-5"></div>
+      </div>
+
+      <!-- More Like This (real images & prices!) -->
+      <div id="more-like-section" class="pb-14">
+        <h2 class="font-display heading-style text-3xl text-brand-slate mb-6">More From ModMedicalis</h2>
+        <div id="more-like-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CHECKOUT VIEW ==================== -->
+  <div id="checkout-view" class="hidden bg-brand-light min-h-screen">
+    <div class="max-w-3xl mx-auto px-5 py-10 pt-24">
+      <button type="button" onclick="navigateToHome()" class="inline-flex items-center gap-2 text-slate-500 hover:text-brand-red font-bold text-xs uppercase tracking-widest mb-6">← Back to Shopping</button>
+      <h1 class="font-display heading-style text-4xl sm:text-5xl text-brand-slate mb-6">Secure Checkout</h1>
+
+      <div id="checkout-summary-card" class="bg-white rounded-3xl p-6 shadow-lift border border-slate-100 mb-6">
+        <h2 class="font-display heading-style text-xl text-brand-slate mb-4">Order Summary</h2>
+        <div id="checkout-items" class="space-y-2 mb-4 border-b border-slate-100 pb-4"></div>
+        <div id="checkout-applied-promo" class="hidden mb-3 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl flex justify-between items-center">
+          <span class="text-[10px] font-extrabold text-emerald-700 uppercase">Promo Applied</span>
+          <span id="checkout-promo-name" class="text-[10px] font-black text-emerald-800 uppercase"></span>
+        </div>
+        <div class="space-y-1.5 text-xs font-semibold">
+          <div class="flex justify-between text-slate-500"><span>Subtotal (Pay Online)</span><span id="checkout-subtotal">Rs. 0</span></div>
+          <div class="flex justify-between text-brand-red hidden" id="discount-row"><span>Discount</span><span id="checkout-discount">- Rs. 0</span></div>
+          <div class="flex justify-between text-slate-500"><span>Delivery (COD)</span><span id="checkout-delivery">Rs. 0</span></div>
+          <div class="flex justify-between text-brand-slate font-black text-base pt-2 border-t border-slate-100 mt-2"><span>Total Order Value</span><span id="checkout-total">Rs. 0</span></div>
+        </div>
+        <div class="mt-3 text-[10px] text-slate-400 font-bold">Order #: <span id="checkout-order-number" class="font-mono text-brand-slate"></span></div>
+      </div>
+
+      <form id="checkout-form" onsubmit="processCheckout(event)" class="bg-white rounded-3xl p-6 sm:p-10 shadow-lift border border-slate-100 space-y-5">
+        <h2 class="font-display heading-style text-2xl text-brand-slate" id="shipping-heading">Shipping Information</h2>
+        <div id="checkout-user-badge" class="hidden bg-blue-50 p-3 rounded-xl border border-blue-100 text-xs text-blue-700 font-bold">Details synced from your ModMedicalis account</div>
+
+        <div><label class="checkout-label">Full Name</label><input type="text" id="checkout-fullname" required class="checkout-input" placeholder="Enter your full name"></div>
+        <div><label class="checkout-label">Contact Number (WhatsApp)</label><input type="tel" id="checkout-phone" required class="checkout-input" placeholder="03XXXXXXXXX" pattern="^03[0-9]{9}$" title="11-digit mobile starting with 03"></div>
+
+        <div id="shipping-fields-container" class="space-y-5">
+          <div><label class="checkout-label">City (Punjab)</label><select id="checkout-city" onchange="updateDeliveryCharges()" class="checkout-input"><option value="">Select City</option></select></div>
+          <div><label class="checkout-label">Shipping Address</label><input type="text" id="checkout-address" class="checkout-input" placeholder="House #, Street, Area"></div>
+        </div>
+
+        <div class="border-t border-slate-100 pt-5">
+          <label class="checkout-label">Manual Transfer Payment</label>
+          <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200">
+            <div class="mb-4">
+              <div class="font-extrabold text-sm text-brand-slate">Muhammad Hasnain</div>
+              <div class="text-xs text-slate-500 font-semibold">Easypaisa / JazzCash</div>
+            </div>
+            <div class="mb-4 bg-white border-2 border-brand-red/20 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p id="online-payable-label" class="text-[10px] text-slate-400 font-extrabold uppercase">Amount to Transfer Online Now</p>
+                <p id="online-payable-display" class="font-black text-2xl text-brand-red">Rs. 0</p>
+              </div>
+              <p id="cod-instruction-box" class="text-[10px] text-emerald-700 font-extrabold uppercase">🚚 Pay delivery on arrival (COD)</p>
+            </div>
+            <div class="flex items-center justify-between bg-white rounded-xl p-3.5 border border-slate-200">
+              <span class="font-mono font-black text-lg text-brand-slate">03096554421</span>
+              <button type="button" onclick="copyPaymentNumber()" class="bg-brand-red text-white px-4 py-2 rounded-lg font-black text-[11px] uppercase tracking-widest hover:bg-brand-slate"><span id="copy-text">Copy</span></button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="checkout-label !mb-0">Transaction ID / TID</label>
+            <button type="button" onclick="document.getElementById('tid-info-modal').classList.remove('hidden')" class="text-[10px] font-extrabold text-brand-red uppercase hover:underline">Where to find TID?</button>
+          </div>
+          <input type="text" id="transaction-code" required class="checkout-input" placeholder="Exact TID from receipt (NOT phone number)">
+          <p id="transaction-error" class="text-[10px] text-brand-red font-bold mt-1.5 uppercase hidden">Transaction ID is required.</p>
+        </div>
+
+        <button type="submit" id="confirm-order-btn" class="btn-primary w-full py-4 bg-brand-red text-white rounded-xl font-black text-xs uppercase tracking-widest hover:bg-brand-slate">Confirm Order</button>
+        <button type="button" onclick="contactSupport()" class="w-full py-3 bg-white border border-slate-200 hover:border-brand-red hover:text-brand-red text-slate-500 rounded-xl font-bold text-xs uppercase tracking-widest">Need Checkout Support?</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- TID MODAL -->
+  <div id="tid-info-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-brand-slate/60 backdrop-blur-sm" onclick="document.getElementById('tid-info-modal').classList.add('hidden')"></div>
+    <div class="bg-white rounded-3xl w-full max-w-sm relative z-10 p-6 shadow-2xl">
+      <h3 class="font-display heading-style text-2xl text-brand-slate mb-2">Where to find TID?</h3>
+      <p class="text-xs text-slate-500 leading-relaxed mb-4">The Transaction ID (TID) is the unique reference number on your Easypaisa/JazzCash receipt. Do <strong class="text-brand-red">NOT</strong> enter your phone number.</p>
+      <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-center space-y-2 text-xs font-mono font-bold">
+        <div>Easypaisa: <span class="text-brand-red">TID 18402948291</span></div>
+        <div>JazzCash: <span class="text-brand-red">TID 02948294811</span></div>
+      </div>
+      <button onclick="document.getElementById('tid-info-modal').classList.add('hidden')" class="w-full mt-4 bg-brand-slate text-white py-3 rounded-xl font-bold uppercase text-xs">Got It</button>
+    </div>
+  </div>
+
+  <!-- ==================== PROFILE VIEW ==================== -->
+  <div id="profile-view" class="hidden bg-brand-light min-h-screen pb-20">
+    <div class="bg-brand-slate text-white pt-28 pb-12 px-5">
+      <div class="max-w-6xl mx-auto flex items-center gap-5">
+        <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-brand-red text-white flex items-center justify-center font-display text-3xl sm:text-4xl font-black" id="profile-avatar">US</div>
+        <div>
+          <h1 class="font-display heading-style text-3xl sm:text-4xl" id="profile-header-name">My Account</h1>
+          <p class="text-slate-300 text-sm" id="profile-header-email">user@email.com</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto px-5 mt-8 grid md:grid-cols-4 gap-6">
+      <div class="md:col-span-1">
+        <div class="bg-white rounded-2xl shadow-card border border-slate-100 overflow-hidden">
+          <div class="px-5 py-4 font-bold text-sm text-brand-red bg-red-50 border-l-4 border-brand-red">Profile &amp; Orders</div>
+          <a href="https://www.modmedicalis.com/ebooksbymodmedicalis" class="block px-5 py-4 font-bold text-sm text-emerald-700 hover:bg-emerald-50">Open E-Book Portal →</a>
+          <button onclick="logoutUser()" class="w-full text-left px-5 py-4 font-bold text-sm text-slate-500 hover:bg-red-50 hover:text-brand-red">Sign Out</button>
+        </div>
+      </div>
+
+      <div class="md:col-span-3 space-y-6">
+        <div class="bg-gradient-to-r from-brand-slate to-slate-900 rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-5 shadow-lift">
+          <div>
+            <span class="inline-block px-2.5 py-1 bg-emerald-500/15 text-emerald-300 rounded-full text-[9px] font-black uppercase tracking-widest mb-2">Interactive PDF.js Portal</span>
+            <h2 class="font-display heading-style text-3xl text-white">My E-Book Library</h2>
+            <p class="text-slate-400 text-xs sm:text-sm mt-1">Read, highlight, draw, take sticky notes &amp; sync across devices.</p>
+          </div>
+          <a href="https://www.modmedicalis.com/ebooksbymodmedicalis" class="bg-brand-red hover:bg-red-600 text-white px-7 py-3.5 rounded-xl font-black text-xs uppercase tracking-widest shrink-0 shadow-glow">Open Portal →</a>
+        </div>
+
+        <div class="bg-white rounded-3xl shadow-card border border-slate-100 p-6 sm:p-8">
+          <h2 class="font-display heading-style text-2xl text-brand-slate mb-5">Personal Information</h2>
+          <form onsubmit="updateStandardProfile(event)" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div><label class="checkout-label">Full Name</label><input type="text" id="prof-name" class="checkout-input" required></div>
+            <div><label class="checkout-label">Phone Number</label><input type="tel" id="prof-phone" class="checkout-input" required pattern="^03[0-9]{9}$"></div>
+            <div><label class="checkout-label">City</label><select id="prof-city" class="checkout-input" required><option value="">Select City</option></select></div>
+            <div><label class="checkout-label">Shipping Address</label><input type="text" id="prof-address" class="checkout-input" required></div>
+            <div class="md:col-span-2 flex justify-end"><button type="submit" id="prof-save-btn" class="bg-brand-slate text-white px-7 py-3 rounded-xl font-black uppercase text-xs hover:bg-brand-red">Save Details</button></div>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-3xl shadow-card border border-slate-100 p-6 sm:p-8">
+          <h2 class="font-display heading-style text-2xl text-brand-slate mb-2">Security &amp; Password</h2>
+          <p class="text-xs text-slate-500 mb-4">Send a password reset link to <strong id="prof-reset-email-display" class="text-brand-red">your email</strong>.</p>
+          <button onclick="sendPasswordResetLink()" id="prof-reset-btn" class="bg-brand-slate text-white px-7 py-3 rounded-xl font-black uppercase text-xs hover:bg-brand-red">Send Reset Link</button>
+          <p id="prof-reset-msg" class="hidden text-xs font-bold mt-3"></p>
+        </div>
+
+        <div class="bg-white rounded-3xl shadow-card border border-slate-100 p-6 sm:p-8">
+          <h2 class="font-display heading-style text-2xl text-brand-slate mb-5">Purchase History</h2>
+          <div id="prof-order-history" class="space-y-4"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== AUTH VIEW ==================== -->
+  <div id="auth-view" class="hidden bg-brand-light min-h-screen pt-28 pb-16 flex items-center justify-center px-4">
+    <div class="max-w-md w-full bg-white rounded-3xl shadow-lift border border-slate-100 p-7 sm:p-9">
+      <div class="text-center mb-7">
+        <img src="https://i.imgur.com/wliwntu.png" alt="ModMedicalis" class="h-10 mx-auto mb-3">
+        <p class="text-xs text-slate-400 font-bold uppercase tracking-widest" id="auth-sub-message">Sign in to continue</p>
+      </div>
+      <div class="flex border-b border-slate-100 mb-7 font-extrabold text-xs" id="auth-tabs">
+        <button onclick="toggleAuthView('login')" id="tab-login" class="flex-1 pb-3 border-b-2 border-brand-red text-brand-slate uppercase tracking-widest">Sign In</button>
+        <button onclick="toggleAuthView('signup')" id="tab-signup" class="flex-1 pb-3 border-b-2 border-transparent text-slate-400 uppercase tracking-widest">New Account</button>
+      </div>
+
+      <div id="login-section">
+        <div id="login-error" class="hidden mb-4 p-3.5 bg-red-50 text-red-600 text-xs font-bold rounded-xl border border-red-100"></div>
+        <form onsubmit="handleLogin(event)" class="space-y-4">
+          <div><label class="checkout-label">Email Address</label><input type="email" id="login-email" required class="checkout-input !bg-white"></div>
+          <div>
+            <div class="flex justify-between mb-1"><label class="checkout-label !mb-0">Password</label><button type="button" onclick="toggleAuthView('forgot')" class="text-[10px] font-bold text-brand-red hover:underline uppercase">Forgot?</button></div>
+            <input type="password" id="login-password" required class="checkout-input !bg-white">
+          </div>
+          <button type="submit" id="btn-login" class="w-full bg-brand-slate hover:bg-brand-red text-white py-3.5 rounded-xl font-black uppercase text-xs">Sign In</button>
+        </form>
+      </div>
+
+      <div id="signup-section" class="hidden">
+        <div id="signup-error" class="hidden mb-4 p-3.5 bg-red-50 text-red-600 text-xs font-bold rounded-xl border border-red-100"></div>
+        <form onsubmit="handleSignup(event)" class="space-y-3.5">
+          <div><label class="checkout-label">Full Name</label><input type="text" id="reg-name" required class="checkout-input !bg-white"></div>
+          <div><label class="checkout-label">Email Address</label><input type="email" id="reg-email" required class="checkout-input !bg-white"></div>
+          <div><label class="checkout-label">Password (Min 6 chars)</label><input type="password" id="reg-password" required minlength="6" class="checkout-input !bg-white"></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="checkout-label">Phone</label><input type="tel" id="reg-phone" required placeholder="03XXXXXXXXX" pattern="^03[0-9]{9}$" class="checkout-input !bg-white"></div>
+            <div><label class="checkout-label">City</label><select id="reg-city" required class="checkout-input !bg-white"><option value="">Select</option></select></div>
+          </div>
+          <div><label class="checkout-label">Shipping Address</label><input type="text" id="reg-address" required class="checkout-input !bg-white"></div>
+          <button type="submit" id="btn-signup" class="w-full bg-brand-red hover:bg-red-700 text-white py-3.5 rounded-xl font-black uppercase text-xs">Create Account</button>
+        </form>
+      </div>
+
+      <div id="forgot-section" class="hidden">
+        <button onclick="toggleAuthView('login')" class="mb-4 text-[10px] font-bold text-slate-400 hover:text-brand-slate uppercase">← Back to Sign In</button>
+        <div id="forgot-msg" class="hidden mb-4 p-3.5 text-xs font-bold rounded-xl border"></div>
+        <form onsubmit="handleForgotPassword(event)" class="space-y-4">
+          <div><label class="checkout-label">Registered Email</label><input type="email" id="forgot-email" required class="checkout-input !bg-white"></div>
+          <button type="submit" id="btn-forgot" class="w-full bg-brand-slate hover:bg-brand-red text-white py-3.5 rounded-xl font-black uppercase text-xs">Send Reset Link</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- CART SIDEBAR -->
+  <div id="cart-overlay" onclick="toggleCart()" class="fixed inset-0 bg-brand-slate/45 backdrop-blur-sm z-[60] hidden opacity-0 transition-opacity duration-300"></div>
+  <aside id="cart-sidebar" class="fixed top-0 right-0 h-full w-full sm:w-[420px] bg-white z-[70] flex flex-col slide-panel shadow-2xl">
+    <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center">
+      <h2 class="font-display heading-style text-3xl text-brand-slate">Your Cart</h2>
+      <button onclick="toggleCart()" class="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center hover:bg-brand-red hover:text-white font-bold">✕</button>
+    </div>
+    <div id="cart-items" class="flex-grow p-6 overflow-y-auto flex flex-col gap-3 bg-brand-light"></div>
+    <div class="p-6 border-t border-slate-100 bg-white">
+      <div class="flex gap-2 mb-3">
+        <input type="text" id="cart-promo-code" class="checkout-input uppercase !py-2.5 !text-xs flex-1" placeholder="PROMO CODE">
+        <button type="button" onclick="applyPromoCode()" class="bg-brand-slate text-white px-5 py-2.5 rounded-xl font-black text-xs uppercase hover:bg-brand-red">Apply</button>
+      </div>
+      <p id="cart-promo-msg" class="text-[10px] font-bold mb-3 hidden"></p>
+      <div class="space-y-1.5 mb-5 text-xs font-bold">
+        <div class="flex justify-between text-slate-500"><span id="cart-subtotal-label">Subtotal (0 items)</span><span id="cart-subtotal-val">Rs. 0</span></div>
+        <div id="cart-discount-row" class="flex justify-between text-brand-red hidden"><span>Discount</span><span id="cart-discount-val">- Rs. 0</span></div>
+        <div class="flex justify-between items-end pt-2 border-t border-slate-100"><span class="uppercase tracking-widest text-brand-slate">Total</span><span id="cart-total" class="font-display font-black text-3xl text-brand-red">Rs. 0</span></div>
+      </div>
+      <button onclick="goToCheckoutFromCart()" class="btn-primary w-full py-4 bg-brand-red text-white rounded-xl font-black text-xs uppercase tracking-widest hover:bg-brand-slate">Checkout Securely</button>
+    </div>
+  </aside>
+
+  <!-- SUCCESS MODAL -->
+  <div id="success-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-brand-slate/65 backdrop-blur-sm"></div>
+    <div id="success-card" class="bg-white rounded-3xl w-full max-w-md relative z-10 p-7 text-center shadow-2xl"></div>
+  </div>
+
+  <!-- PREVIEW MODAL -->
+  <div id="preview-modal" class="fixed inset-0 z-[95] hidden flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-brand-slate/80 backdrop-blur-sm" onclick="closePreview()"></div>
+    <div class="bg-white rounded-3xl w-full max-w-4xl relative z-10 p-5 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <button onclick="closePreview()" class="absolute top-4 right-4 w-9 h-9 bg-slate-100 rounded-full flex items-center justify-center hover:bg-brand-red hover:text-white font-bold">✕</button>
+      <h2 id="preview-modal-title" class="font-display heading-style text-3xl text-brand-slate mb-5 pr-10">Free Preview</h2>
+      <div id="preview-modal-images" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+  </div>
+
+  <script>
+    if (window.gsap && window.ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
+
+    // Sticky Nav
+    const navEl = document.getElementById('main-nav');
+    const scrollBtn = document.getElementById('scroll-top');
+    window.addEventListener('scroll', () => {
+      navEl?.classList.toggle('nav-scrolled', window.scrollY > 50);
+      scrollBtn?.classList.toggle('visible', window.scrollY > 400);
+    });
+
+    // Firebase Init (exact match with ebooksbymodmedicalis.html)
+    const firebaseConfig = {
+      apiKey: "AIzaSyCqoW1RiSCWvqd5-_brWY0nxsEw-lNxsFI",
+      authDomain: "modmedicalis-f7ca2.firebaseapp.com",
+      projectId: "modmedicalis-f7ca2",
+      storageBucket: "modmedicalis-f7ca2.firebasestorage.app",
+      messagingSenderId: "786594019384",
+      appId: "1:786594019384:web:8807ca2f622e162badcecd"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+
+    // Built-in Block 1 E-Book (Rs. 300 + Autotyped Specifications + PDF.js URL)
+    const DEFAULT_COVER = "https://i.imgur.com/zFDh5b3.jpeg";
+    const BUILTIN_BLOCK_1 = {
+      id: "mind-your-minors-block-1",
+      name: "Mind Your Minors Block 1",
+      displayCategory: "MIND YOUR MINORS",
+      formatOption: "ebook_only",
+      price: 300,
+      eBookPrice: 300,
+      originalPrice: 600,
+      pagesCount: 40,
+      physicalOutOfStock: true,
+      comingSoon: false,
+      images: [DEFAULT_COVER],
+      pdfUrl: "https://pulstyle02-maker.github.io/modmedicalis-reader/books/Block1_Minor_Subjects_40Page_UltraHD.pdf.pdf",
+      specs: [
+        { label: "Edition & Title", value: "Mind Your Minors — Block 1" },
+        { label: "Format", value: "Ultra-HD Interactive PDF.js E-Book" },
+        { label: "Total Pages", value: "40 High-Yield Visual Pages" },
+        { label: "Syllabus Alignment", value: "100% UHS Modular System Matched" },
+        { label: "Visual Design", value: "Mnemonics, Diagrams & Summary Charts" },
+        { label: "Interactive Tools", value: "Pen, Highlighter, Sticky Notes & Shapes" },
+        { label: "Search & Navigation", value: "Full-Text Search, Thumbnails & Bookmarks" },
+        { label: "Delivery & Access", value: "Instant Digital E-Book Portal Access" },
+        { label: "Device Compatibility", value: "Laptop, Desktop, iPad/Tablet & Mobile" }
+      ],
+      description: `Master Block 1 Minor Subjects in a fraction of the time with our 40-page Ultra-HD visual edition — built specifically for high-yield revision and long-term exam retention.
+
+• Condensed High-Yield Coverage: Entire minor subject topics organized onto crisp 1–2 page visual spreads.
+• Mnemonic-Led Learning: Colourful illustrations, flowcharts, and memory hooks designed for fast active recall.
+• Interactive PDF.js Reader Included: Highlight textbook lines, draw with a freehand pen, pin sticky notes, add text annotations, draw arrows/shapes, bookmark key pages, and switch between Light, Sepia, and Night reading themes.
+• Cloud-Synced Study Progress: Your annotations, bookmarks, and last read page sync automatically with your ModMedicalis account at modmedicalis.com/ebooksbymodmedicalis.
+• Launch Price: Rs. 300 only (50% off regular Rs. 600).`
+    };
+
+    // Helpers
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const cleanName = (s) => (s || 'Study Notes').replace(/\s*\(E-Book\)|\s*\(Printed Book\)|\s*\(Printed \+ E-Book (Bundle|Combo)\)/gi, '').trim();
+
+    function autoBuildSpecs(p) {
+      if (Array.isArray(p.specs) && p.specs.length) return p.specs;
+      const isPdf = Boolean(p.pdfUrl || (Array.isArray(p.pdfSections) && p.pdfSections.length));
+      const isHisto = (p.name || '').toLowerCase().includes('histo');
+      const fmt = p.formatOption === 'ebook_only' ? 'Digital E-Book' : p.formatOption === 'physical_only' ? 'Printed Book' : 'Printed + Digital E-Book';
+      return [
+        { label: "Title", value: cleanName(p.name) },
+        { label: "Available Format", value: fmt },
+        { label: "Length", value: p.pagesCount ? `${p.pagesCount} High-Yield Pages` : (isHisto ? 'Full High-Yield Guide' : 'Complete Block Coverage') },
+        { label: "Reader Engine", value: isPdf ? 'Interactive PDF.js HD Viewer' : 'ModMedicalis Secure Reader' },
+        { label: "Syllabus", value: "100% UHS Modular Aligned" },
+        { label: "Design", value: "Visual Mnemonics & Recall Tables" }
+      ];
+    }
+
+    // State
+    let isAuthReady = false;
+    let allProducts = [BUILTIN_BLOCK_1];
+    let productsLoadedFromCloud = false;
+    let currentFilter = 'ALL';
+    let searchQuery = '';
+    let cart = [];
+    try { cart = JSON.parse(localStorage.getItem('modCart') || '[]'); } catch (_) { cart = []; }
+    let checkoutCartSnapshot = [];
+    let currentDiscount = 0, appliedReferral = '', currentOrderNumber = '', isEbookCheckout = false;
+    let currentUserData = null, authPendingAction = null, currentProduct = null, currentSlideIdx = 0;
+    window.currentSelectedFormat = 'ebook';
+
+    // Hero Carousel
+    let currentHeroSlide = 0, heroTimer = null;
+    const tabStyles = { red: 'bg-brand-red', blue: 'bg-blue-600', amber: 'bg-amber-500' };
+    function setHeroSlide(idx) {
+      const slides = document.querySelectorAll('.hero-slide'), dots = document.querySelectorAll('.hero-dot');
+      if (!slides.length) return;
+      slides[currentHeroSlide].classList.replace('opacity-100', 'opacity-0');
+      slides[currentHeroSlide].classList.replace('z-10', 'z-0');
+      dots[currentHeroSlide].classList.remove(tabStyles[dots[currentHeroSlide].dataset.theme], 'text-white', 'shadow-sm');
+      dots[currentHeroSlide].classList.add('bg-transparent', 'text-slate-500');
+
+      currentHeroSlide = idx;
+      slides[idx].classList.replace('opacity-0', 'opacity-100');
+      slides[idx].classList.replace('z-0', 'z-10');
+      dots[idx].classList.remove('bg-transparent', 'text-slate-500');
+      dots[idx].classList.add(tabStyles[dots[idx].dataset.theme], 'text-white', 'shadow-sm');
+      clearInterval(heroTimer);
+      heroTimer = setInterval(() => setHeroSlide((currentHeroSlide + 1) % slides.length), 5200);
+    }
+    heroTimer = setInterval(() => setHeroSlide((currentHeroSlide + 1) % 3), 5200);
+
+    // Drawers & Policies
+    function toggleMenuDrawer() {
+      const d = document.getElementById('menu-drawer'), o = document.getElementById('menu-overlay');
+      const open = d.classList.contains('-translate-x-full');
+      d.classList.toggle('-translate-x-full', !open);
+      if (open) { o.classList.remove('hidden'); setTimeout(() => o.classList.add('opacity-100'), 10); }
+      else { o.classList.remove('opacity-100'); setTimeout(() => o.classList.add('hidden'), 280); }
+    }
+    function toggleSearchDrawer() {
+      const d = document.getElementById('search-drawer'), o = document.getElementById('search-overlay');
+      const open = d.classList.contains('translate-x-full');
+      d.classList.toggle('translate-x-full', !open);
+      if (open) { o.classList.remove('hidden'); setTimeout(() => { o.classList.add('opacity-100'); document.getElementById('drawer-search-input')?.focus(); }, 10); }
+      else { o.classList.remove('opacity-100'); setTimeout(() => o.classList.add('hidden'), 280); }
+    }
+    function handleDrawerSearchInput(q) {
+      searchQuery = q;
+      const list = document.getElementById('search-results-list');
+      if (!q.trim()) { list.innerHTML = '<p class="text-xs text-slate-400 font-bold uppercase tracking-widest text-center mt-6">Type to search notes...</p>'; renderShopCards(); return; }
+      const hits = allProducts.filter(p => (p.name || '').toLowerCase().includes(q.toLowerCase()));
+      list.innerHTML = hits.length ? hits.map(p => `
+        <button onclick="clickSearchResult('${esc(p.id)}')" class="flex gap-3 p-2.5 hover:bg-slate-50 rounded-2xl w-full text-left items-center border border-transparent hover:border-slate-200">
+          <img src="${esc((p.images && p.images[0]) || DEFAULT_COVER)}" class="w-11 h-14 object-cover rounded-lg border border-slate-200 shrink-0">
+          <div class="min-w-0">
+            <h4 class="font-extrabold text-xs text-brand-slate truncate">${esc(cleanName(p.name))}</h4>
+            <p class="text-[11px] font-black text-brand-red mt-0.5">Rs. ${(p.eBookPrice ?? p.price ?? 300).toLocaleString()}</p>
+          </div>
+        </button>`).join('') : '<p class="text-xs text-slate-400 font-bold text-center mt-6">No matching notes found</p>';
+      renderShopCards();
+    }
+    function clickSearchResult(id) {
+      toggleSearchDrawer();
+      document.getElementById('drawer-search-input').value = '';
+      searchQuery = '';
+      navigateToProduct(id);
+    }
+    function showPolicyPage(type) {
+      toggleMenuDrawer();
+      const map = {
+        about: { t: "About ModMedicalis", b: "<p>ModMedicalis integrates pathology, pharmacology, and minor subjects into hyper-visual mnemonic blocks and interactive PDF.js e-books designed to save study time and boost exam recall.</p>" },
+        delivery: { t: "Delivery Charges Policy", b: "<p><strong>Lahore:</strong> Flat Rs. 300<br><strong>Punjab (outside Lahore):</strong> Flat Rs. 350<br><strong>Outside Punjab:</strong> Varies (Rs. 450 default)</p><p>Printed books typically arrive in 2–4 business days across Punjab. E-Books are unlocked digitally in your portal after payment verification.</p>" },
+        return: { t: "Return Policy", b: "<p>Due to the instant digital nature of E-Books, refunds are not available once portal access is granted. Damaged printed books are replaced upon verification — contact modmedicalis@gmail.com.</p>" },
+        privacy: { t: "Privacy Policy", b: "<p>Account details (name, email, phone, address) are used strictly to process orders, unlock E-Book portal access, and sync your highlights/notes safely inside Firebase.</p>" },
+        copyright: { t: "Copyright Policy", b: "<p>All illustrations, mnemonics, PDF.js e-books, and layouts are copyrighted under ModMedicalis™ (2026). Unauthorized sharing, downloading, or photocopying revokes access immediately.</p>" }
+      };
+      if (!map[type]) return;
+      document.getElementById('policy-title').textContent = map[type].t;
+      document.getElementById('policy-content').innerHTML = map[type].b;
+      document.getElementById('policy-modal').classList.remove('hidden');
+    }
+    function closePolicyPage() { document.getElementById('policy-modal').classList.add('hidden'); }
+
+    // Cities
+    const cities = ['Lahore','Karachi','Islamabad','Ahmedpur East','Arifwala','Attock','Bahawalnagar','Bahawalpur','Bhakkar','Burewala','Chakwal','Chiniot','Chishtian','Daska','Dera Ghazi Khan','Faisalabad','Ferozewala','Gojra','Gujranwala','Gujrat','Hafizabad','Hasilpur','Jaranwala','Jatoi','Jhang','Jhelum','Kamalia','Kamoke','Kasur','Khanewal','Khanpur','Khushab','Kot Addu','Layyah','Lodhran','Mandi Bahauddin','Mian Channu','Mianwali','Multan','Muridke','Muzaffargarh','Narowal','Okara','Pakpattan','Rahim Yar Khan','Rawalpindi','Sadiqabad','Sahiwal','Sargodha','Shakargarh','Sheikhupura','Sialkot','Taxila','Toba Tek Singh','Vehari','Wazirabad','Outside Punjab (Varies)'].sort();
+    window.addEventListener('DOMContentLoaded', () => {
+      ['checkout-city', 'reg-city', 'prof-city'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        cities.forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; el.appendChild(o); });
+      });
+    });
+
+    // Cached Firestore Fetch
+    function normalizeCatalog(list) {
+      const mapped = (list || []).map(d => {
+        const name = d.name || 'Study Notes';
+        const low = name.toLowerCase();
+        const cat = d.displayCategory || (low.includes('minor') ? 'MIND YOUR MINORS' : low.includes('histo') ? 'HISTOLOGY' : 'OTHER');
+        return { ...d, images: (Array.isArray(d.images) && d.images.length) ? d.images : [DEFAULT_COVER], displayCategory: cat };
+      });
+      // Merge BUILTIN_BLOCK_1 smoothly (Firestore fields win if Block 1 doc exists)
+      const b1Idx = mapped.findIndex(p => p.id === BUILTIN_BLOCK_1.id || (p.name || '').toLowerCase().includes('block 1'));
+      if (b1Idx >= 0) {
+        const ex = mapped[b1Idx];
+        mapped[b1Idx] = {
+          ...BUILTIN_BLOCK_1, ...ex,
+          eBookPrice: ex.eBookPrice ?? BUILTIN_BLOCK_1.eBookPrice,
+          price: ex.price ?? BUILTIN_BLOCK_1.price,
+          pdfUrl: ex.pdfUrl || BUILTIN_BLOCK_1.pdfUrl,
+          specs: (Array.isArray(ex.specs) && ex.specs.length) ? ex.specs : BUILTIN_BLOCK_1.specs,
+          images: (Array.isArray(ex.images) && ex.images.length) ? ex.images : BUILTIN_BLOCK_1.images,
+          displayCategory: 'MIND YOUR MINORS'
+        };
+      } else {
+        mapped.unshift({ ...BUILTIN_BLOCK_1 });
+      }
+      return mapped;
+    }
+
+    async function fetchProducts() {
+      // Instant cached display first
+      try {
+        const cached = JSON.parse(localStorage.getItem('mod_products_cache') || 'null');
+        if (Array.isArray(cached) && cached.length) {
+          allProducts = normalizeCatalog(cached);
+          renderShopCards();
+        }
+      } catch (_) {}
+
+      try {
+        const snap = await db.collection('products').get();
+        const fresh = [];
+        snap.forEach(doc => fresh.push({ id: doc.id, ...doc.data() }));
+        if (fresh.length) {
+          localStorage.setItem('mod_products_cache', JSON.stringify(fresh));
+          localStorage.setItem('mod_products_cache_time', String(Date.now()));
+        }
+        allProducts = normalizeCatalog(fresh);
+        productsLoadedFromCloud = true;
+        renderShopCards();
+        if (currentProduct) {
+          const updated = allProducts.find(p => p.id === currentProduct.id);
+          if (updated) renderProductPage(updated);
+        }
+      } catch (e) {
+        console.warn('Products fetch fallback to built-in:', e);
+        allProducts = normalizeCatalog([]);
+        renderShopCards();
+      }
+    }
+
+    function filterProducts(cat) {
+      currentFilter = cat;
+      document.querySelectorAll('.filter-btn').forEach(b => {
+        const active = b.dataset.filter === cat;
+        b.className = `filter-btn px-4 py-2 rounded-full font-display font-black text-sm uppercase tracking-wider transition-all ${active ? 'bg-brand-slate text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`;
+      });
+      renderShopCards();
+    }
+
+    function renderShopCards() {
+      const container = document.getElementById('shop-container');
+      if (!container) return;
+      let list = allProducts.filter(p => {
+        if (currentFilter === 'E-BOOKS') return p.formatOption === 'ebook_only' || p.formatOption === 'both' || Boolean(p.pdfUrl) || (p.name || '').toLowerCase().includes('histo');
+        if (currentFilter !== 'ALL') return p.displayCategory === currentFilter;
+        return true;
+      });
+      if (searchQuery.trim()) {
+        list = list.filter(p => (p.name || '').toLowerCase().includes(searchQuery.toLowerCase()));
+      }
+      if (!list.length) {
+        container.innerHTML = '<div class="col-span-full text-center py-12 text-slate-400 font-bold uppercase text-xs tracking-widest">No notes found for this filter.</div>';
+        return;
+      }
+
+      container.innerHTML = list.map(p => {
+        const isBlock4 = (p.name || '').toLowerCase().includes('block 4');
+        const isEbookOnly = p.formatOption === 'ebook_only' || (p.name || '').toLowerCase().includes('histo');
+        const isPdf = Boolean(p.pdfUrl || (Array.isArray(p.pdfSections) && p.pdfSections.length));
+        const physPrice = p.price ?? 1000;
+        const ebPrice = p.eBookPrice ?? 550;
+        const physOOS = isBlock4 ? false : p.physicalOutOfStock === true;
+        const displayPrice = isEbookOnly ? ebPrice : physPrice;
+        const origPrice = p.originalPrice || (isEbookOnly ? displayPrice * 2 : displayPrice + 500);
+        const pctOff = origPrice > displayPrice ? Math.round((1 - displayPrice / origPrice) * 100) : 0;
+        const cover = (p.images && p.images[0]) || DEFAULT_COVER;
+        const subTag = p.pagesCount ? `${p.pagesCount} Pages • ${isPdf ? 'Interactive PDF.js' : 'UHS Aligned'}` : (isEbookOnly ? 'Instant Digital Portal' : 'UHS Aligned Visual Notes');
+
+        return `
+        <div onclick="navigateToProduct('${esc(p.id)}')" class="group bg-white rounded-3xl border border-slate-200/80 hover:border-brand-red/40 shadow-card hover:shadow-lift overflow-hidden flex flex-col cursor-pointer transition-all duration-300">
+          <div class="h-64 bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-5 relative overflow-hidden">
+            <div class="absolute top-3 left-3 flex flex-wrap gap-1.5 z-10">
+              ${isPdf ? '<span class="bg-blue-600 text-white text-[9px] font-black uppercase px-2.5 py-1 rounded-full tracking-wider shadow-sm">HD PDF</span>' : ''}
+              ${pctOff >= 20 ? `<span class="bg-emerald-600 text-white text-[9px] font-black uppercase px-2.5 py-1 rounded-full tracking-wider shadow-sm">${pctOff}% OFF</span>` : ''}
+            </div>
+            ${(!isEbookOnly && physOOS) ? '<span class="absolute top-3 right-3 bg-slate-900/80 text-white text-[9px] font-black uppercase px-2.5 py-1 rounded-full z-10">E-Book Only</span>' : ''}
+            <img src="${esc(cover)}" alt="${esc(p.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.classList.remove('hidden');" class="max-h-52 max-w-[85%] object-contain rounded-lg shadow-lg group-hover:scale-105 transition-transform duration-500">
+            <div class="hidden w-36 h-48 rounded-lg bg-gradient-to-br from-brand-red to-slate-900 text-white p-3 flex flex-col items-center justify-center text-center shadow-lg">
+              <span class="text-[9px] font-extrabold uppercase tracking-widest opacity-75">ModMedicalis</span>
+              <span class="font-display font-black text-xl leading-tight mt-1">${esc(cleanName(p.name))}</span>
+            </div>
+          </div>
+          <div class="p-5 flex flex-col flex-grow">
+            <span class="text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mb-1">${isEbookOnly ? 'Digital E-Book' : 'Printed & E-Book'}</span>
+            <h3 class="font-display heading-style text-2xl text-brand-slate leading-tight group-hover:text-brand-red transition-colors mb-1.5">${esc(cleanName(p.name))}</h3>
+            <p class="text-[11px] text-slate-500 font-semibold mb-4">${esc(subTag)}</p>
+            <div class="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div class="flex items-baseline gap-2">
+                <span class="text-2xl font-black text-brand-slate">Rs. ${displayPrice.toLocaleString()}</span>
+                ${origPrice > displayPrice ? `<span class="text-xs text-slate-400 line-through font-bold">Rs. ${origPrice.toLocaleString()}</span>` : ''}
+              </div>
+              <span class="w-8 h-8 rounded-full bg-slate-100 group-hover:bg-brand-red group-hover:text-white flex items-center justify-center font-black transition-colors">→</span>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // Team
+    async function fetchTeamMembers() {
+      const grid = document.getElementById('dynamic-team-grid'), sec = document.getElementById('dynamic-team-section');
+      if (!grid || !sec) return;
+      try {
+        const snap = await db.collection('team').get();
+        if (snap.empty) return;
+        sec.classList.remove('hidden');
+        grid.innerHTML = '';
+        snap.forEach(doc => {
+          const t = doc.data();
+          grid.innerHTML += `<div class="text-center border border-slate-200 rounded-3xl p-6 bg-white shadow-card"><div class="w-24 h-24 rounded-full mx-auto mb-4 overflow-hidden border border-slate-200"><img src="${esc(t.imageUrl || DEFAULT_COVER)}" class="w-full h-full object-cover"></div><h3 class="font-extrabold text-brand-slate">${esc(t.name)}</h3><p class="text-[10px] text-brand-red font-extrabold uppercase tracking-widest mt-1">${esc(t.role || 'Team Member')}</p></div>`;
+        });
+      } catch (_) {}
+    }
+
+    // Reviews
+    function renderReviewCard(r) {
+      const name = r.name || r.authorName || 'Student';
+      const rating = Math.max(1, Math.min(5, parseInt(r.rating, 10) || 5));
+      const stars = '★'.repeat(rating) + '<span class="text-slate-200">' + '★'.repeat(5 - rating) + '</span>';
+      return `
+      <div class="bg-white border border-slate-200/80 rounded-3xl p-7 shadow-card hover:shadow-lift transition-all flex flex-col justify-between text-left">
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-amber-400 text-base tracking-wider">${stars}</span>
+            <span class="text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2.5 py-0.5 rounded-full uppercase">✓ Verified</span>
+          </div>
+          <p class="text-brand-slate text-sm font-semibold leading-relaxed mb-5">"${esc(r.text || 'Awesome visual notes!')}"</p>
+        </div>
+        <div class="flex items-center gap-3 pt-4 border-t border-slate-100">
+          <div class="w-10 h-10 rounded-xl bg-red-50 text-brand-red font-display font-black text-lg flex items-center justify-center">${esc((r.initials || name.charAt(0)).toUpperCase())}</div>
+          <div>
+            <div class="font-extrabold text-brand-slate text-xs">${esc(name)}</div>
+            <div class="text-[10px] text-slate-400 font-bold">${esc(r.college || 'UHS Medical Student')}</div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    async function fetchHomepageReviews() {
+      const grid = document.getElementById('homepage-reviews-grid');
+      if (!grid) return;
+      try {
+        const snap = await db.collection('reviews').get();
+        const list = [];
+        snap.forEach(d => list.push(d.data()));
+        list.sort((a, b) => ((b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)));
+        grid.innerHTML = list.length ? list.slice(0, 3).map(renderReviewCard).join('') : '<div class="col-span-full text-center text-slate-400 font-bold py-8">Reviews coming soon!</div>';
+      } catch (_) {
+        grid.innerHTML = '<div class="col-span-full text-center text-slate-400 font-bold py-8">Could not load reviews right now.</div>';
+      }
+    }
+
+    async function loadAllReviews() {
+      const grid = document.getElementById('all-reviews-grid');
+      grid.innerHTML = '<div class="col-span-full text-center text-slate-400 font-bold py-10 animate-pulse">Loading reviews...</div>';
+      try {
+        const snap = await db.collection('reviews').get();
+        const list = [];
+        snap.forEach(d => list.push(d.data()));
+        list.sort((a, b) => ((b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)));
+        grid.innerHTML = list.length ? list.map(renderReviewCard).join('') : '<div class="col-span-full text-center text-slate-500 font-bold py-10">No reviews yet.</div>';
+      } catch (_) {
+        grid.innerHTML = '<div class="col-span-full text-center text-brand-red font-bold py-10">Failed to load reviews.</div>';
+      }
+    }
+
+    // Product Detail View
+    function showProductPage(id) {
+      const p = allProducts.find(x => x.id === id);
+      if (!p) return navigateToHome();
+      currentProduct = p;
+      currentSlideIdx = 0;
+      document.getElementById('product-view').classList.remove('hidden');
+      window.scrollTo(0, 0);
+      renderProductPage(p);
+    }
+
+    function renderProductPage(p) {
+      const isBlock4 = (p.name || '').toLowerCase().includes('block 4');
+      const isPdf = Boolean(p.pdfUrl || (Array.isArray(p.pdfSections) && p.pdfSections.length));
+      const formatOption = p.formatOption || ((p.name || '').toLowerCase().includes('histo') ? 'ebook_only' : 'both');
+      const physOOS = isBlock4 ? false : p.physicalOutOfStock === true;
+      const physPrice = p.price ?? 1000;
+      const ebPrice = p.eBookPrice ?? 550;
+
+      document.getElementById('product-detail-name').textContent = cleanName(p.name);
+      document.getElementById('product-detail-short').textContent = p.description ? p.description.split('\n')[0].slice(0, 180) : 'Premium UHS aligned visual notes.';
+      document.getElementById('product-detail-description').textContent = p.description || 'Premium UHS aligned integrated notes with mnemonics.';
+
+      document.getElementById('product-coming-soon-badge').classList.toggle('hidden', !p.comingSoon);
+      document.getElementById('product-type-badge').classList.toggle('hidden', !isPdf);
+      document.getElementById('product-reader-features').classList.toggle('hidden', formatOption === 'physical_only');
+
+      const origPrice = p.originalPrice || (formatOption === 'ebook_only' ? ebPrice * 2 : physPrice + 500);
+      const discBadge = document.getElementById('product-discount-badge');
+      const baseRef = formatOption === 'ebook_only' ? ebPrice : physPrice;
+      if (origPrice > baseRef) {
+        discBadge.textContent = `${Math.round((1 - baseRef / origPrice) * 100)}% OFF`;
+        discBadge.classList.remove('hidden');
+      } else discBadge.classList.add('hidden');
+      document.getElementById('product-detail-original').textContent = origPrice > baseRef ? `Rs. ${origPrice.toLocaleString()}` : '';
+
+      // Specifications grid
+      const specs = autoBuildSpecs(p);
+      document.getElementById('product-specs-grid').innerHTML = specs.map(s => `
+        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4">
+          <span class="block text-[10px] font-extrabold uppercase tracking-widest text-slate-400 mb-1">${esc(s.label)}</span>
+          <span class="text-sm font-extrabold text-brand-slate">${esc(s.value)}</span>
+        </div>`).join('');
+
+      // Format buttons
+      let fmtHtml = '';
+      if (formatOption === 'both' || formatOption === 'physical_only') {
+        fmtHtml += physOOS
+          ? `<button disabled class="px-4 py-2.5 rounded-full border border-slate-200 bg-slate-50 text-slate-400 font-bold text-[11px] uppercase cursor-not-allowed">Printed (Sold Out)</button>`
+          : `<button id="btn-format-physical" onclick="selectFormat('physical')" class="px-5 py-2.5 rounded-full border font-extrabold text-[11px] uppercase tracking-wider transition-all">Printed Book</button>`;
+      }
+      if (formatOption === 'both' || formatOption === 'ebook_only') {
+        fmtHtml += `<button id="btn-format-ebook" onclick="selectFormat('ebook')" class="px-5 py-2.5 rounded-full border font-extrabold text-[11px] uppercase tracking-wider transition-all inline-flex items-center gap-2">Digital E-Book <span class="w-2 h-2 rounded-full bg-emerald-400"></span></button>`;
+      }
+      if (formatOption === 'both' && !physOOS) {
+        fmtHtml += `<button id="btn-format-combo" onclick="selectFormat('combo')" class="px-5 py-2.5 rounded-full border font-extrabold text-[11px] uppercase tracking-wider transition-all">Printed + E-Book Combo</button>`;
+      }
+      document.getElementById('product-format-container').innerHTML = `<p class="text-[10px] text-slate-400 font-extrabold uppercase tracking-widest mb-2.5">Select Format</p><div class="flex flex-wrap gap-2.5">${fmtHtml}</div>`;
+
+      document.getElementById('product-action-buttons').innerHTML = `
+        <button onclick="handleProductAddToCart()" class="btn-primary flex-1 bg-brand-red text-white py-3.5 px-6 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-brand-slate shadow-glow">Add to Cart</button>
+        <button onclick="handleProductBuyNow()" class="flex-1 bg-brand-slate text-white py-3.5 px-6 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-brand-red transition-colors">Buy Now →</button>`;
+
+      if (formatOption === 'ebook_only' || (formatOption === 'both' && physOOS)) selectFormat('ebook');
+      else selectFormat('physical');
+
+      // Gallery slides
+      const imgs = (p.images && p.images.length) ? p.images : [DEFAULT_COVER];
+      const sc = document.getElementById('product-slides'), dc = document.getElementById('slide-dots'), tc = document.getElementById('product-thumbnails');
+      sc.innerHTML = imgs.map((u, i) => `<img src="${esc(u)}" class="product-slide ${i === 0 ? 'active' : ''}" onerror="this.src='${DEFAULT_COVER}'">`).join('');
+      dc.innerHTML = imgs.length > 1 ? imgs.map((_, i) => `<button onclick="goToSlide(${i})" class="slide-dot ${i === 0 ? 'active' : ''}"></button>`).join('') : '';
+      tc.innerHTML = imgs.length > 1 ? imgs.map((u, i) => `<button onclick="goToSlide(${i})" class="product-thumb-btn aspect-square rounded-xl border-2 overflow-hidden bg-slate-50 ${i === 0 ? 'border-brand-red' : 'border-slate-200 opacity-60'}"><img src="${esc(u)}" class="w-full h-full object-cover"></button>`).join('') : '';
+
+      // Reviews for product
+      const rc = document.getElementById('product-detail-reviews');
+      rc.innerHTML = '<div class="col-span-full text-center text-slate-400 font-bold py-6 animate-pulse text-xs">Loading reviews...</div>';
+      db.collection('reviews').where('productId', '==', p.id).limit(6).get().then(snap => {
+        if (snap.empty) { rc.innerHTML = '<div class="col-span-full text-center text-slate-400 font-bold py-8 bg-slate-50 rounded-2xl border border-slate-100 text-xs">Be the first student to review these notes!</div>'; return; }
+        const arr = []; snap.forEach(d => arr.push(d.data()));
+        rc.innerHTML = arr.map(renderReviewCard).join('');
+      }).catch(() => { rc.innerHTML = ''; });
+
+      // Verified purchase review unlock
+      const lrc = document.getElementById('leave-review-container');
+      lrc.classList.add('hidden');
+      if (auth.currentUser && currentUserData) {
+        db.collection('orders').where('userId', '==', auth.currentUser.uid).get().then(oSnap => {
+          let bought = false;
+          oSnap.forEach(d => { if (orderGrantsAny(d.data(), p)) bought = true; });
+          if (bought) { lrc.classList.remove('hidden'); initStarRating(); }
+        }).catch(() => {});
+      }
+
+      // More Like This (real covers!)
+      const more = allProducts.filter(x => x.id !== p.id).slice(0, 4);
+      document.getElementById('more-like-section').classList.toggle('hidden', more.length === 0);
+      document.getElementById('more-like-grid').innerHTML = more.map(x => `
+        <div onclick="navigateToProduct('${esc(x.id)}')" class="bg-white border border-slate-200 rounded-2xl p-4 hover:shadow-lift cursor-pointer transition-all flex gap-3 items-center">
+          <img src="${esc((x.images && x.images[0]) || DEFAULT_COVER)}" class="w-16 h-20 object-cover rounded-lg border border-slate-100 shrink-0" onerror="this.src='${DEFAULT_COVER}'">
+          <div class="min-w-0">
+            <h4 class="font-display font-black text-lg text-brand-slate leading-tight truncate">${esc(cleanName(x.name))}</h4>
+            <p class="text-sm font-black text-brand-red mt-1">Rs. ${(x.formatOption === 'ebook_only' ? (x.eBookPrice ?? 300) : (x.price ?? 1000)).toLocaleString()}</p>
+          </div>
+        </div>`).join('');
+    }
+
+    function goToSlide(idx) {
+      const s = document.querySelectorAll('#product-slides .product-slide');
+      const d = document.querySelectorAll('#slide-dots .slide-dot');
+      const t = document.querySelectorAll('.product-thumb-btn');
+      if (!s.length) return;
+      s[currentSlideIdx]?.classList.remove('active');
+      d[currentSlideIdx]?.classList.remove('active');
+      t[currentSlideIdx]?.classList.replace('border-brand-red', 'border-slate-200');
+      currentSlideIdx = idx;
+      s[idx]?.classList.add('active');
+      d[idx]?.classList.add('active');
+      t[idx]?.classList.replace('border-slate-200', 'border-brand-red');
+    }
+    function changeSlide(dir) {
+      const n = document.querySelectorAll('#product-slides .product-slide').length;
+      if (n) goToSlide((currentSlideIdx + dir + n) % n);
+    }
+
+    function selectFormat(fmt) {
+      if (!currentProduct) return;
+      window.currentSelectedFormat = fmt;
+      const phys = currentProduct.price ?? 1000, eb = currentProduct.eBookPrice ?? 550;
+      const combo = currentProduct.comboPrice || Math.floor(phys + eb * 0.5);
+      const activePrice = fmt === 'ebook' ? eb : fmt === 'combo' ? combo : phys;
+      document.getElementById('product-detail-price').textContent = `Rs. ${activePrice.toLocaleString()}`;
+      ['physical', 'ebook', 'combo'].forEach(k => {
+        const b = document.getElementById(`btn-format-${k}`);
+        if (!b) return;
+        b.className = k === fmt
+          ? 'px-5 py-2.5 rounded-full border border-brand-slate bg-brand-slate text-white font-extrabold text-[11px] uppercase tracking-wider shadow-sm inline-flex items-center gap-2'
+          : 'px-5 py-2.5 rounded-full border border-slate-200 bg-white text-brand-slate hover:bg-slate-50 font-extrabold text-[11px] uppercase tracking-wider inline-flex items-center gap-2';
+      });
+    }
+
+    function getActiveProductSelection() {
+      const p = currentProduct, fmt = window.currentSelectedFormat || 'ebook';
+      const phys = p.price ?? 1000, eb = p.eBookPrice ?? 550;
+      const combo = p.comboPrice || Math.floor(phys + eb * 0.5);
+      const price = fmt === 'ebook' ? eb : fmt === 'combo' ? combo : phys;
+      return { id: p.id, name: cleanName(p.name), price, type: fmt, image: (p.images && p.images[0]) || DEFAULT_COVER, pdfUrl: p.pdfUrl || '' };
+    }
+    function handleProductAddToCart() {
+      if (!currentProduct) return;
+      const s = getActiveProductSelection();
+      addToCart(s.id, s.name, s.price, s.type, s.image, s.pdfUrl, false);
+    }
+    function handleProductBuyNow() {
+      if (!currentProduct) return;
+      const s = getActiveProductSelection();
+      addToCart(s.id, s.name, s.price, s.type, s.image, s.pdfUrl, true);
+      goToCheckoutFromCart();
+    }
+
+    function openPreview(productId = null) {
+      const modal = document.getElementById('preview-modal'), box = document.getElementById('preview-modal-images');
+      const target = productId ? allProducts.find(x => x.id === productId) : (currentProduct || allProducts[0]);
+      document.getElementById('preview-modal-title').textContent = `${cleanName(target?.name || 'Sample')} — Preview`;
+      const imgs = (target?.previewImages && target.previewImages.length) ? target.previewImages : (target?.images || []);
+      box.innerHTML = imgs.length ? imgs.slice(0, 6).map(src => `<img src="${esc(src)}" class="rounded-2xl border border-slate-200 w-full object-cover shadow-sm">`).join('') : '<div class="col-span-full text-center py-8 text-slate-500 font-bold text-sm">Preview images updating soon.</div>';
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+    function closePreview() { document.getElementById('preview-modal').classList.add('hidden'); document.body.style.overflow = ''; }
+
+    // Cart (exact variant matching by id + type!)
+    function addToCart(id, name, price, type, image = DEFAULT_COVER, pdfUrl = '', skipSidebar = false) {
+      const clean = cleanName(name);
+      const ex = cart.find(i => i.id === id && i.type === type);
+      if (ex) ex.qty += 1; else cart.push({ id, name: clean, price, qty: 1, type, image, pdfUrl });
+      updateCartUI();
+      if (!skipSidebar && !document.getElementById('cart-sidebar').classList.contains('open')) toggleCart();
+    }
+    function removeFromCart(id, type) {
+      cart = cart.filter(i => !(i.id === id && i.type === type));
+      updateCartUI();
+    }
+    function updateCartQty(id, type, delta) {
+      const it = cart.find(i => i.id === id && i.type === type);
+      if (!it) return;
+      it.qty += delta;
+      if (it.qty <= 0) cart = cart.filter(i => !(i.id === id && i.type === type));
+      updateCartUI();
+    }
+    function updateCartUI() {
+      localStorage.setItem('modCart', JSON.stringify(cart));
+      const qty = cart.reduce((s, i) => s + i.qty, 0);
+      const sub = cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const disc = Math.floor(sub * currentDiscount);
+      document.getElementById('cart-badge').textContent = qty;
+      document.getElementById('cart-subtotal-label').textContent = `Subtotal (${qty} item${qty !== 1 ? 's' : ''})`;
+      document.getElementById('cart-subtotal-val').textContent = `Rs. ${sub.toLocaleString()}`;
+      document.getElementById('cart-discount-row').classList.toggle('hidden', disc <= 0);
+      document.getElementById('cart-discount-val').textContent = `- Rs. ${disc.toLocaleString()}`;
+      document.getElementById('cart-total').textContent = `Rs. ${(sub - disc).toLocaleString()}`;
+
+      const c = document.getElementById('cart-items');
+      c.innerHTML = cart.length ? cart.map(it => {
+        const label = it.type === 'ebook' ? 'Digital E-Book' : it.type === 'combo' ? 'Printed + E-Book Combo' : 'Printed Book';
+        return `
+        <div class="p-4 bg-white border border-slate-100 rounded-2xl shadow-sm relative">
+          <button onclick="removeFromCart('${esc(it.id)}','${esc(it.type)}')" class="absolute top-3 right-3 text-slate-300 hover:text-brand-red font-bold">✕</button>
+          <div class="flex gap-3 items-center pr-5">
+            <img src="${esc(it.image || DEFAULT_COVER)}" class="w-14 h-16 object-cover rounded-lg border border-slate-100" onerror="this.src='${DEFAULT_COVER}'">
+            <div class="min-w-0">
+              <h4 class="font-display font-black text-xl text-brand-slate leading-tight truncate">${esc(cleanName(it.name))}</h4>
+              <p class="text-[11px] text-slate-400 font-bold mt-0.5">${label}</p>
+            </div>
+          </div>
+          <div class="flex justify-between items-center mt-3">
+            <div class="flex items-center gap-2 border border-slate-200 rounded-lg p-0.5 bg-slate-50">
+              <button onclick="updateCartQty('${esc(it.id)}','${esc(it.type)}',-1)" class="w-6 h-6 bg-white rounded font-black text-xs hover:bg-brand-red hover:text-white">-</button>
+              <span class="text-xs font-extrabold w-5 text-center">${it.qty}</span>
+              <button onclick="updateCartQty('${esc(it.id)}','${esc(it.type)}',1)" class="w-6 h-6 bg-white rounded font-black text-xs hover:bg-brand-red hover:text-white">+</button>
+            </div>
+            <span class="font-black text-lg text-brand-red">Rs. ${(it.price * it.qty).toLocaleString()}</span>
+          </div>
+        </div>`;
+      }).join('') : '<div class="text-center text-slate-400 py-14 font-bold uppercase text-xs tracking-widest">Your cart is empty</div>';
+    }
+    function toggleCart() {
+      const s = document.getElementById('cart-sidebar'), o = document.getElementById('cart-overlay');
+      const isOpen = s.classList.contains('open');
+      s.classList.toggle('open', !isOpen);
+      if (!isOpen) { o.classList.remove('hidden'); setTimeout(() => o.classList.add('opacity-100'), 10); }
+      else { o.classList.remove('opacity-100'); setTimeout(() => o.classList.add('hidden'), 280); }
+    }
+    function goToCheckoutFromCart() {
+      if (!cart.length) return;
+      checkoutCartSnapshot = JSON.parse(JSON.stringify(cart));
+      const s = document.getElementById('cart-sidebar'), o = document.getElementById('cart-overlay');
+      if (s.classList.contains('open')) { s.classList.remove('open'); o.classList.remove('opacity-100'); setTimeout(() => o.classList.add('hidden'), 280); }
+      if (!auth.currentUser || !currentUserData) { authPendingAction = 'checkout'; window.location.hash = '#auth'; }
+      else window.location.hash = '#checkout';
+    }
+
+    async function applyPromoCode() {
+      const code = document.getElementById('cart-promo-code').value.trim().toUpperCase();
+      const msg = document.getElementById('cart-promo-msg');
+      msg.classList.remove('hidden');
+      if (!code) { msg.textContent = 'Enter a promo code.'; msg.className = 'text-[10px] font-bold mb-3 text-brand-red'; return; }
+      try {
+        const doc = await db.collection('ambassadors').doc(code).get();
+        if (!doc.exists) { currentDiscount = 0; appliedReferral = ''; msg.textContent = 'Invalid promo code.'; msg.className = 'text-[10px] font-bold mb-3 text-brand-red'; updateCartUI(); return; }
+        const data = doc.data();
+        if (data.salesLimit > 0) {
+          const os = await db.collection('orders').where('referralCode', '==', code).get();
+          let used = 0; os.forEach(x => { if (!['disputed','revoked','cancelled'].includes(x.data().status)) used++; });
+          if (used >= data.salesLimit) { currentDiscount = 0; appliedReferral = ''; msg.textContent = 'Promo code limit reached.'; msg.className = 'text-[10px] font-bold mb-3 text-brand-red'; updateCartUI(); return; }
+        }
+        currentDiscount = Number(data.discount || 0) / 100;
+        appliedReferral = code;
+        msg.textContent = `Promo ${code} applied (${data.discount}% off)!`;
+        msg.className = 'text-[10px] font-bold mb-3 text-emerald-600';
+        updateCartUI();
+      } catch (_) { msg.textContent = 'Error checking promo code.'; msg.className = 'text-[10px] font-bold mb-3 text-brand-red'; }
+    }
+
+    // Checkout
+    function initCheckout() {
+      if (!checkoutCartSnapshot.length) checkoutCartSnapshot = JSON.parse(JSON.stringify(cart));
+      if (!checkoutCartSnapshot.length) return navigateToHome();
+      isEbookCheckout = checkoutCartSnapshot.every(i => i.type === 'ebook');
+      const sc = document.getElementById('shipping-fields-container'), city = document.getElementById('checkout-city'), addr = document.getElementById('checkout-address');
+      document.getElementById('checkout-fullname').value = currentUserData.name || '';
+      document.getElementById('checkout-phone').value = currentUserData.phone || '';
+      document.getElementById('checkout-user-badge').classList.remove('hidden');
+      if (isEbookCheckout) {
+        sc.classList.add('hidden'); city.removeAttribute('required'); addr.removeAttribute('required');
+        document.getElementById('shipping-heading').textContent = 'Billing Details (Digital E-Book)';
+      } else {
+        sc.classList.remove('hidden'); city.setAttribute('required', 'true'); addr.setAttribute('required', 'true');
+        document.getElementById('shipping-heading').textContent = 'Shipping Information';
+        city.value = currentUserData.city || ''; addr.value = currentUserData.address || '';
+      }
+      currentOrderNumber = 'MM-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+      document.getElementById('checkout-order-number').textContent = currentOrderNumber;
+      document.getElementById('checkout-applied-promo').classList.toggle('hidden', !(currentDiscount > 0 && appliedReferral));
+      document.getElementById('checkout-promo-name').textContent = appliedReferral;
+      document.getElementById('discount-row').classList.toggle('hidden', !(currentDiscount > 0));
+
+      let sub = 0;
+      document.getElementById('checkout-items').innerHTML = checkoutCartSnapshot.map(it => {
+        sub += it.price * it.qty;
+        const prod = allProducts.find(p => p.id === it.id);
+        const fOpt = prod?.formatOption || 'both';
+        const oos = prod?.physicalOutOfStock === true;
+        let opts = '';
+        if (fOpt === 'both' || fOpt === 'physical_only') opts += `<option value="physical" ${oos?'disabled':''} ${it.type==='physical'?'selected':''}>Printed${oos?' (Sold Out)':''}</option>`;
+        if (fOpt === 'both' || fOpt === 'ebook_only') opts += `<option value="ebook" ${it.type==='ebook'?'selected':''}>E-Book</option>`;
+        if (fOpt === 'both' && !oos) opts += `<option value="combo" ${it.type==='combo'?'selected':''}>Combo</option>`;
+        return `
+        <div class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-100">
+          <img src="${esc(it.image || DEFAULT_COVER)}" class="w-11 h-12 object-cover rounded border border-slate-200 shrink-0">
+          <div class="flex-1 min-w-0">
+            <h4 class="font-extrabold text-xs text-brand-slate truncate">${esc(cleanName(it.name))}</h4>
+            <div class="flex items-center gap-2 mt-1">
+              <select onchange="changeCheckoutFormat('${esc(it.id)}','${esc(it.type)}',this.value)" class="checkout-format-select text-[11px] font-bold bg-white border border-slate-200 rounded px-1.5 py-0.5">${opts}</select>
+              <span class="text-[10px] text-slate-400 font-bold">Qty: ${it.qty}</span>
+            </div>
+          </div>
+          <span class="font-black text-brand-red text-xs shrink-0">Rs. ${(it.price * it.qty).toLocaleString()}</span>
+        </div>`;
+      }).join('');
+      document.getElementById('checkout-subtotal').textContent = `Rs. ${sub.toLocaleString()}`;
+      updateDeliveryCharges();
+    }
+
+    function changeCheckoutFormat(id, oldType, newFmt) {
+      const idx = checkoutCartSnapshot.findIndex(i => i.id === id && i.type === oldType);
+      const prod = allProducts.find(p => p.id === id);
+      if (idx < 0 || !prod) return;
+      const phys = prod.price ?? 1000, eb = prod.eBookPrice ?? 550;
+      const combo = prod.comboPrice || Math.floor(phys + eb * 0.5);
+      checkoutCartSnapshot[idx].type = newFmt;
+      checkoutCartSnapshot[idx].price = newFmt === 'ebook' ? eb : newFmt === 'combo' ? combo : phys;
+      cart = JSON.parse(JSON.stringify(checkoutCartSnapshot));
+      updateCartUI();
+      initCheckout();
+    }
+    function updateDeliveryCharges() {
+      const city = document.getElementById('checkout-city').value;
+      const del = isEbookCheckout ? 0 : city === 'Lahore' ? 300 : city === 'Outside Punjab (Varies)' ? 450 : city ? 350 : 0;
+      document.getElementById('checkout-delivery').textContent = city === 'Outside Punjab (Varies)' && !isEbookCheckout ? 'Varies (Rs. 450 default)' : `Rs. ${del}`;
+      const sub = checkoutCartSnapshot.reduce((s, i) => s + i.price * i.qty, 0);
+      const disc = Math.floor(sub * currentDiscount);
+      const online = sub - disc;
+      document.getElementById('checkout-discount').textContent = `- Rs. ${disc.toLocaleString()}`;
+      document.getElementById('online-payable-display').textContent = `Rs. ${online.toLocaleString()}`;
+      document.getElementById('cod-instruction-box').classList.toggle('hidden', isEbookCheckout);
+      document.getElementById('online-payable-label').textContent = isEbookCheckout ? 'Total Payable Amount' : 'Amount to Transfer Online Now';
+      document.getElementById('checkout-total').textContent = `Rs. ${(online + del).toLocaleString()}`;
+    }
+    function copyPaymentNumber() {
+      navigator.clipboard?.writeText('03096554421').then(() => { document.getElementById('copy-text').textContent = 'Copied!'; setTimeout(() => document.getElementById('copy-text').textContent = 'Copy', 2000); });
+    }
+    function contactSupport() {
+      window.location.href = `mailto:modmedicalis@gmail.com?subject=${encodeURIComponent('Checkout Support - ' + (currentOrderNumber || 'Order'))}`;
+    }
+
+    function processCheckout(e) {
+      e.preventDefault();
+      const tid = document.getElementById('transaction-code').value.trim();
+      const errEl = document.getElementById('transaction-error');
+      const digits = tid.replace(/\D/g, '');
+      const isPhone = (digits.length === 11 && digits.startsWith('03')) || (digits.length === 12 && digits.startsWith('923'));
+      if (!tid || isPhone) {
+        errEl.textContent = isPhone ? 'Enter the receipt TID, NOT your phone number.' : 'Transaction ID is required.';
+        errEl.classList.remove('hidden'); return;
+      }
+      errEl.classList.add('hidden');
+      const btn = document.getElementById('confirm-order-btn');
+      btn.disabled = true; btn.textContent = 'Processing...';
+
+      const fullName = document.getElementById('checkout-fullname').value.trim();
+      const phone = document.getElementById('checkout-phone').value.trim();
+      const city = isEbookCheckout ? 'E-Book Digital Delivery' : document.getElementById('checkout-city').value;
+      const address = isEbookCheckout ? 'Digital Portal' : document.getElementById('checkout-address').value.trim();
+      const emailLower = (auth.currentUser.email || '').toLowerCase().trim();
+
+      const structuredItems = checkoutCartSnapshot.map(it => {
+        const prod = allProducts.find(p => p.id === it.id);
+        return { id: it.id, name: cleanName(it.name), type: it.type, qty: it.qty, price: it.price, image: it.image || DEFAULT_COVER, pdfUrl: it.pdfUrl || prod?.pdfUrl || '' };
+      });
+      const itemsString = structuredItems.map(it => `${it.qty}x ${it.name} (${it.type === 'ebook' ? 'E-Book' : it.type === 'combo' ? 'Printed + E-Book Combo' : 'Printed Book'})`).join('\n');
+      const sub = structuredItems.reduce((s, i) => s + i.price * i.qty, 0);
+      const disc = Math.floor(sub * currentDiscount);
+      const totalClean = parseInt(document.getElementById('checkout-total').textContent.replace(/\D/g, ''), 10) || (sub - disc);
+      const hasEbook = structuredItems.some(i => i.type === 'ebook' || i.type === 'combo');
+
+      const orderData = {
+        orderId: currentOrderNumber, name: fullName, phone, city, address, transactionId: tid,
+        items: structuredItems, itemsString,
+        subtotal: sub, discountApplied: disc, referralCode: appliedReferral, total: totalClean,
+        isEbook: isEbookCheckout, userId: auth.currentUser.uid, userEmail: emailLower,
+        timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+        status: isEbookCheckout ? 'active' : 'processing'
+      };
+
+      db.collection('orders').add(orderData).then(() => {
+        // Auto-sync E-Book Library entries with pdfUrl + imageUrl!
+        if (hasEbook) {
+          structuredItems.forEach(it => {
+            if (it.type === 'ebook' || it.type === 'combo') {
+              db.collection('mod_users').doc(auth.currentUser.uid).collection('library').doc(it.id).set({
+                bookId: it.id,
+                name: it.name + ' (E-Book)',
+                imageUrl: it.image || DEFAULT_COVER,
+                pdfUrl: it.pdfUrl || '',
+                orderId: currentOrderNumber,
+                status: 'active',
+                purchasedAt: firebase.firestore.FieldValue.serverTimestamp()
+              }, { merge: true }).catch(() => {});
+            }
+          });
+        }
+
+        const receipt = `Hi ${fullName},\n\nThank you for ordering from ModMedicalis!\nOrder #: ${currentOrderNumber}\nTotal: Rs. ${totalClean}\nTID: ${tid}\n\nItems:\n${itemsString}\n\nE-Book Portal: https://www.modmedicalis.com/ebooksbymodmedicalis\nSupport: modmedicalis@gmail.com`;
+        fetch('https://formsubmit.co/ajax/modmedicalis@gmail.com', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ _subject: `New Order: Rs. ${totalClean} [${currentOrderNumber}]`, _template: 'table', email: emailLower, _autoresponse: receipt, 'Order ID': currentOrderNumber, 'Customer': fullName, 'Phone': phone, 'City': city, 'Address': address, 'TID': tid, 'Items': itemsString, 'Total': `Rs. ${totalClean}` })
+        }).catch(() => {});
+
+        cart = []; checkoutCartSnapshot = []; currentDiscount = 0; appliedReferral = '';
+        localStorage.removeItem('modCart'); updateCartUI();
+
+        const modal = document.getElementById('success-modal'), card = document.getElementById('success-card');
+        card.innerHTML = `
+          <div class="mx-auto w-14 h-14 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-600 mb-4 font-black text-2xl">✓</div>
+          <h2 class="font-display heading-style text-3xl text-brand-slate mb-1">Order Received!</h2>
+          <p class="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-4">Ref: <span class="font-mono text-brand-slate font-black">${currentOrderNumber}</span></p>
+          <div class="${hasEbook ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-blue-50 border-blue-200 text-blue-800'} border rounded-2xl p-4 text-xs font-semibold text-left mb-5">
+            ${hasEbook ? 'Your E-Book has been synced to your portal! Sign in at ebooksbymodmedicalis with this same account.' : 'Your printed book order is under review. Tracking details will be shared via WhatsApp/email.'}
+          </div>
+          <div class="space-y-2.5">
+            ${hasEbook ? '<a href="https://www.modmedicalis.com/ebooksbymodmedicalis" class="block w-full py-3.5 bg-brand-red text-white rounded-xl font-black text-xs uppercase tracking-widest">Open E-Book Portal →</a>' : ''}
+            <button onclick="closeSuccessModal()" class="w-full py-3.5 bg-brand-slate text-white rounded-xl font-black text-xs uppercase tracking-widest">Continue Shopping</button>
+          </div>`;
+        modal.classList.remove('hidden');
+      }).catch(err => {
+        console.error(err);
+        alert('Error placing order. Please try again.');
+      }).finally(() => { btn.disabled = false; btn.textContent = 'Confirm Order'; });
+    }
+    function closeSuccessModal() { document.getElementById('success-modal').classList.add('hidden'); navigateToHome(); }
+
+    // Auth & Profile
+    auth.onAuthStateChanged(user => {
+      isAuthReady = true;
+      const navBtn = document.getElementById('nav-auth-btn'), prof = document.getElementById('nav-user-profile'), ebBtn = document.getElementById('nav-ebook-portal-btn');
+      if (user) {
+        navBtn.classList.add('hidden'); prof.classList.remove('hidden');
+        ebBtn.classList.remove('hidden'); ebBtn.classList.add('inline-flex');
+        db.collection('mod_users').doc(user.uid).get().then(doc => {
+          if (doc.exists) currentUserData = doc.data();
+          else {
+            currentUserData = { name: (user.email || 'Student').split('@')[0], email: (user.email || '').toLowerCase(), phone: '', city: '', address: '', createdAt: firebase.firestore.FieldValue.serverTimestamp() };
+            db.collection('mod_users').doc(user.uid).set(currentUserData, { merge: true }).catch(() => {});
+          }
+          document.getElementById('nav-user-name').textContent = currentUserData.name || 'Student';
+          if (authPendingAction === 'checkout') { authPendingAction = null; window.location.hash = '#checkout'; }
+          router();
+        });
+      } else {
+        currentUserData = null;
+        navBtn.classList.remove('hidden'); prof.classList.add('hidden');
+        ebBtn.classList.add('hidden'); ebBtn.classList.remove('inline-flex');
+        router();
+      }
+    });
+
+    function toggleAuthView(v) {
+      document.getElementById('login-section').classList.toggle('hidden', v !== 'login');
+      document.getElementById('signup-section').classList.toggle('hidden', v !== 'signup');
+      document.getElementById('forgot-section').classList.toggle('hidden', v !== 'forgot');
+      document.getElementById('auth-tabs').classList.toggle('hidden', v === 'forgot');
+      document.getElementById('tab-login').className = v === 'login' ? 'flex-1 pb-3 border-b-2 border-brand-red text-brand-slate uppercase tracking-widest' : 'flex-1 pb-3 border-b-2 border-transparent text-slate-400 uppercase tracking-widest';
+      document.getElementById('tab-signup').className = v === 'signup' ? 'flex-1 pb-3 border-b-2 border-brand-red text-brand-slate uppercase tracking-widest' : 'flex-1 pb-3 border-b-2 border-transparent text-slate-400 uppercase tracking-widest';
+    }
+    function handleLogin(e) {
+      e.preventDefault();
+      const b = document.getElementById('btn-login'), err = document.getElementById('login-error');
+      err.classList.add('hidden'); b.disabled = true; b.textContent = 'Verifying...';
+      auth.signInWithEmailAndPassword(document.getElementById('login-email').value.trim(), document.getElementById('login-password').value)
+        .then(() => { window.location.hash = authPendingAction === 'checkout' ? '#checkout' : '#profile'; authPendingAction = null; })
+        .catch(er => { err.textContent = er.message; err.classList.remove('hidden'); })
+        .finally(() => { b.disabled = false; b.textContent = 'Sign In'; });
+    }
+    function handleSignup(e) {
+      e.preventDefault();
+      const b = document.getElementById('btn-signup'), err = document.getElementById('signup-error');
+      err.classList.add('hidden'); b.disabled = true; b.textContent = 'Creating...';
+      const name = document.getElementById('reg-name').value.trim(), email = document.getElementById('reg-email').value.trim().toLowerCase();
+      const pass = document.getElementById('reg-password').value, phone = document.getElementById('reg-phone').value.trim();
+      const city = document.getElementById('reg-city').value, address = document.getElementById('reg-address').value.trim();
+      auth.createUserWithEmailAndPassword(email, pass)
+        .then(c => db.collection('mod_users').doc(c.user.uid).set({ name, email, phone, city, address, createdAt: firebase.firestore.FieldValue.serverTimestamp() }))
+        .then(() => { window.location.hash = authPendingAction === 'checkout' ? '#checkout' : '#profile'; authPendingAction = null; })
+        .catch(er => { err.textContent = er.message; err.classList.remove('hidden'); })
+        .finally(() => { b.disabled = false; b.textContent = 'Create Account'; });
+    }
+    function handleForgotPassword(e) {
+      e.preventDefault();
+      const b = document.getElementById('btn-forgot'), msg = document.getElementById('forgot-msg');
+      b.disabled = true; b.textContent = 'Sending...';
+      auth.sendPasswordResetEmail(document.getElementById('forgot-email').value.trim())
+        .then(() => { msg.textContent = 'Reset link sent! Check inbox & spam.'; msg.className = 'mb-4 p-3.5 text-xs font-bold rounded-xl border bg-emerald-50 text-emerald-700 border-emerald-200'; })
+        .catch(er => { msg.textContent = er.message; msg.className = 'mb-4 p-3.5 text-xs font-bold rounded-xl border bg-red-50 text-red-600 border-red-200'; })
+        .finally(() => { msg.classList.remove('hidden'); b.disabled = false; b.textContent = 'Send Reset Link'; });
+    }
+    function logoutUser() { auth.signOut().then(() => { history.pushState('', document.title, location.pathname); location.reload(); }); }
+
+    function loadProfileData() {
+      if (!currentUserData) return;
+      document.getElementById('profile-header-name').textContent = currentUserData.name || 'Student';
+      document.getElementById('profile-header-email').textContent = auth.currentUser?.email || currentUserData.email || '';
+      document.getElementById('prof-reset-email-display').textContent = auth.currentUser?.email || currentUserData.email || '';
+      document.getElementById('profile-avatar').textContent = (currentUserData.name || 'US').slice(0, 2).toUpperCase();
+      document.getElementById('prof-name').value = currentUserData.name || '';
+      document.getElementById('prof-phone').value = currentUserData.phone || '';
+      document.getElementById('prof-city').value = currentUserData.city || '';
+      document.getElementById('prof-address').value = currentUserData.address || '';
+      loadOrderHistory();
+    }
+    function updateStandardProfile(e) {
+      e.preventDefault();
+      const b = document.getElementById('prof-save-btn'); b.disabled = true; b.textContent = 'Saving...';
+      const data = { name: document.getElementById('prof-name').value.trim(), phone: document.getElementById('prof-phone').value.trim(), city: document.getElementById('prof-city').value, address: document.getElementById('prof-address').value.trim() };
+      db.collection('mod_users').doc(auth.currentUser.uid).update(data).then(() => { currentUserData = { ...currentUserData, ...data }; b.textContent = 'Saved!'; loadProfileData(); setTimeout(() => { b.textContent = 'Save Details'; b.disabled = false; }, 1600); }).catch(er => { alert(er.message); b.disabled = false; b.textContent = 'Save Details'; });
+    }
+    function sendPasswordResetLink() {
+      if (!auth.currentUser?.email) return;
+      const b = document.getElementById('prof-reset-btn'), m = document.getElementById('prof-reset-msg');
+      b.disabled = true; b.textContent = 'Sending...';
+      auth.sendPasswordResetEmail(auth.currentUser.email).then(() => { m.textContent = 'Reset link sent to your email!'; m.className = 'text-emerald-600 text-xs font-bold mt-3'; b.textContent = 'Sent'; }).catch(er => { m.textContent = er.message; m.className = 'text-brand-red text-xs font-bold mt-3'; b.disabled = false; b.textContent = 'Try Again'; }).finally(() => m.classList.remove('hidden'));
+    }
+
+    function orderGrantsAny(order, prod) {
+      const pLow = cleanName(prod.name).toLowerCase();
+      if (Array.isArray(order.items)) {
+        if (order.items.some(i => i.id === prod.id || (i.name && cleanName(i.name).toLowerCase() === pLow))) return true;
+      }
+      return (order.itemsString || '').toLowerCase().includes(pLow);
+    }
+    function orderGrantsEbook(order, prod) {
+      const pLow = cleanName(prod.name).toLowerCase();
+      if (Array.isArray(order.items)) {
+        if (order.items.some(i => (i.id === prod.id || (i.name && cleanName(i.name).toLowerCase() === pLow)) && (i.type === 'ebook' || i.type === 'combo'))) return true;
+      }
+      return (order.itemsString || '').toLowerCase().split('\n').some(l => l.includes(pLow) && (l.includes('(e-book)') || l.includes('bundle') || l.includes('combo') || order.isEbook === true));
+    }
+
+    let orderUnsub1 = null, orderUnsub2 = null;
+    function loadOrderHistory() {
+      const c = document.getElementById('prof-order-history');
+      if (!c || !auth.currentUser) return;
+      c.innerHTML = '<div class="text-center py-6 text-slate-400 font-bold animate-pulse text-xs">Loading orders...</div>';
+      if (orderUnsub1) orderUnsub1();
+      if (orderUnsub2) orderUnsub2();
+      const map = new Map();
+      const render = () => {
+        const list = Array.from(map.values()).sort((a, b) => (b.timestamp?.toMillis?.() || 0) - (a.timestamp?.toMillis?.() || 0));
+        // Safe library sync: ONLY runs once products are loaded, never wipes manual admin grants!
+        if (productsLoadedFromCloud) {
+          const authIds = new Set(), revIds = new Set();
+          list.forEach(o => {
+            const rev = ['disputed','revoked','cancelled'].includes(o.status);
+            allProducts.forEach(p => {
+              if (!orderGrantsEbook(o, p)) return;
+              if (rev) revIds.add(p.id);
+              else {
+                authIds.add(p.id);
+                db.collection('mod_users').doc(auth.currentUser.uid).collection('library').doc(p.id).set({
+                  bookId: p.id, name: cleanName(p.name) + ' (E-Book)',
+                  imageUrl: (p.images && p.images[0]) || DEFAULT_COVER, pdfUrl: p.pdfUrl || '',
+                  orderId: o.orderId || o.id, status: 'active', syncedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true }).catch(() => {});
+              }
+            });
+          });
+          revIds.forEach(id => { if (!authIds.has(id)) db.collection('mod_users').doc(auth.currentUser.uid).collection('library').doc(id).delete().catch(() => {}); });
+        }
+        if (!list.length) { c.innerHTML = '<div class="text-center py-8 text-slate-400 font-bold bg-slate-50 rounded-2xl text-xs">No past orders yet.</div>'; return; }
+        c.innerHTML = list.map(o => {
+          const dt = o.timestamp?.toDate ? o.timestamp.toDate().toLocaleDateString('en-GB') : 'Recent';
+          const cls = o.status === 'processing' ? 'bg-amber-100 text-amber-700' : o.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600';
+          return `<div class="border border-slate-200 rounded-2xl p-4 bg-white">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2.5 mb-2.5">
+              <div><div class="font-mono font-bold text-sm">#${esc(o.orderId || o.id)}</div><div class="text-[10px] text-slate-400 font-bold uppercase">${dt}</div></div>
+              <span class="${cls} px-2.5 py-1 rounded-full text-[10px] font-black uppercase">${esc(o.status === 'processing' ? 'Pending Verification' : o.status === 'active' ? 'Active' : (o.status || 'Confirmed'))}</span>
+            </div>
+            <div class="text-xs text-slate-600 whitespace-pre-line font-semibold mb-3">${esc(o.itemsString || 'Items')}</div>
+            <div class="flex justify-between items-center text-xs font-extrabold"><span class="text-slate-400 uppercase">Total</span><span class="text-brand-red text-base">Rs. ${(o.total || 0).toLocaleString()}</span></div>
+          </div>`;
+        }).join('');
+      };
+      orderUnsub1 = db.collection('orders').where('userId', '==', auth.currentUser.uid).onSnapshot(s => { s.forEach(d => map.set(d.id, { id: d.id, ...d.data() })); render(); });
+      const em = (auth.currentUser.email || '').toLowerCase().trim();
+      if (em) orderUnsub2 = db.collection('orders').where('userEmail', '==', em).onSnapshot(s => { s.forEach(d => map.set(d.id, { id: d.id, ...d.data() })); render(); });
+    }
+
+    // Verified Review Submission
+    function initStarRating() {
+      document.querySelectorAll('.star-btn').forEach(btn => {
+        btn.onclick = () => {
+          const r = parseInt(btn.dataset.rating, 10);
+          document.getElementById('review-rating').value = r;
+          document.querySelectorAll('.star-btn').forEach(s => s.className = `star-btn w-6 h-6 ${parseInt(s.dataset.rating, 10) <= r ? 'text-amber-400' : 'text-slate-300'}`);
+        };
+      });
+    }
+    function submitProductReview(e) {
+      e.preventDefault();
+      if (!currentProduct || !auth.currentUser) return;
+      const b = document.getElementById('submit-review-btn'); b.disabled = true; b.textContent = 'Submitting...';
+      const name = currentUserData?.name || 'Verified Student';
+      db.collection('reviews').add({
+        productId: currentProduct.id, bookName: cleanName(currentProduct.name), userId: auth.currentUser.uid,
+        name, authorName: name, initials: name.charAt(0).toUpperCase(),
+        college: currentUserData?.city || 'UHS Medical Student',
+        rating: parseInt(document.getElementById('review-rating').value, 10) || 5,
+        text: document.getElementById('review-text').value.trim(),
+        source: 'store', approved: true, createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      }).then(() => {
+        document.getElementById('leave-review-container').innerHTML = '<div class="text-center p-4 bg-emerald-50 text-emerald-700 rounded-xl font-bold text-xs">Thank you! Your verified review is live.</div>';
+        fetchHomepageReviews(); renderProductPage(currentProduct);
+      }).catch(() => { b.disabled = false; b.textContent = 'Submit Review'; });
+    }
+
+    // Comparison Slider
+    const compC = document.getElementById('comparison-container'), befS = document.getElementById('before-slide'), sBar = document.getElementById('slider-bar'), befI = document.getElementById('before-slide-img');
+    const syncBef = () => { if (compC && befI) befI.style.width = `${compC.offsetWidth}px`; };
+    window.addEventListener('resize', syncBef); setTimeout(syncBef, 200);
+    let dragging = false;
+    const moveSlider = e => {
+      if (!dragging) return;
+      const r = compC.getBoundingClientRect(), x = (e.clientX ?? e.touches?.[0]?.clientX ?? 0) - r.left;
+      const pct = Math.max(0, Math.min(100, (x / r.width) * 100));
+      befS.style.width = `${pct}%`; sBar.style.left = `${pct}%`;
+    };
+    if (compC) {
+      compC.addEventListener('pointerdown', e => { dragging = true; compC.setPointerCapture?.(e.pointerId); moveSlider(e); });
+      compC.addEventListener('pointermove', moveSlider);
+      compC.addEventListener('pointerup', () => dragging = false);
+      compC.addEventListener('pointercancel', () => dragging = false);
+    }
+
+    // Video Carousel Autoplay
+    const mc = document.getElementById('mockup-carousel');
+    if (mc) {
+      const vo = new IntersectionObserver(entries => entries.forEach(en => {
+        const v = en.target.querySelector('video');
+        en.target.classList.toggle('scale-100', en.isIntersecting);
+        en.target.classList.toggle('opacity-100', en.isIntersecting);
+        en.target.classList.toggle('scale-90', !en.isIntersecting);
+        en.target.classList.toggle('opacity-60', !en.isIntersecting);
+        if (v) { if (en.isIntersecting) { v.muted = true; v.play().catch(() => {}); } else v.pause(); }
+      }), { root: mc, threshold: 0.5 });
+      document.querySelectorAll('.carousel-item').forEach(el => vo.observe(el));
+    }
+
+    // Router
+    function navigateToHome() { history.pushState('', document.title, location.pathname + location.search); window.scrollTo({ top: 0, behavior: 'instant' }); router(); }
+    function navigateToProduct(id) { location.hash = '#product=' + id; }
+    function navigateToReviews() { location.hash = '#reviews'; }
+    function router() {
+      const hash = location.hash;
+      ['home-view','product-view','checkout-view','profile-view','reviews-view','auth-view'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+      if (!isAuthReady && ['#checkout','#profile','#auth'].includes(hash)) return;
+      if (hash === '#auth') { if (auth.currentUser) { location.hash = '#profile'; return; } document.getElementById('auth-view').classList.remove('hidden'); toggleAuthView('login'); window.scrollTo(0, 0); return; }
+      if (hash === '#reviews') { document.getElementById('reviews-view').classList.remove('hidden'); loadAllReviews(); window.scrollTo(0, 0); return; }
+      if (hash.startsWith('#product=')) { showProductPage(hash.split('=')[1]); return; }
+      if (hash === '#checkout') { if (!auth.currentUser || !currentUserData) { authPendingAction = 'checkout'; location.hash = '#auth'; return; } document.getElementById('checkout-view').classList.remove('hidden'); initCheckout(); window.scrollTo(0, 0); return; }
+      if (hash === '#profile') { if (!auth.currentUser || !currentUserData) { location.hash = '#auth'; return; } document.getElementById('profile-view').classList.remove('hidden'); loadProfileData(); window.scrollTo(0, 0); return; }
+      document.getElementById('home-view').classList.remove('hidden');
+    }
+    window.addEventListener('hashchange', router);
+
+    // Boot
+    renderShopCards();
+    fetchProducts();
+    fetchHomepageReviews();
+    fetchTeamMembers();
+    updateCartUI();
+    router();
+
+    // Stats Counter
+    window.addEventListener('load', () => {
+      if (!window.gsap || !window.ScrollTrigger) return;
+      gsap.utils.toArray('.stat-number').forEach(el => {
+        const target = parseInt(el.dataset.target, 10);
+        ScrollTrigger.create({
+          trigger: '#stats-section', start: 'top 85%', once: true,
+          onEnter: () => gsap.to(el, { innerHTML: target, duration: 1.8, snap: { innerHTML: 1 }, ease: 'power2.out' })
+        });
+      });
+    });
+  </script>
+</body>
+</html>
