@@ -7187,9 +7187,24 @@ h1, h2, h3, h4, h5, h6, .font-display {
         // 1. SILENT CACHE CLEANUP (Never force-reloads page, prevents blank reload loops)
         (async function emergencyCacheClear() {
             try {
-                const wipeVersion = "v42_admin_blob_pwa_override";
+                const wipeVersion = "v43_b6_fresh_bundle_and_pastpapers";
                 if (localStorage.getItem('app_wipe_version') !== wipeVersion) {
                     localStorage.setItem('app_wipe_version', wipeVersion);
+                    // Clear stale Block 6 localStorage & IndexedDB caches
+                    try { localStorage.removeItem('viva_fast_b6'); } catch (e) {}
+                    try {
+                        const req = indexedDB.open("ModMedicalisCache", 1);
+                        req.onsuccess = (ev) => {
+                            try {
+                                const idb = ev.target.result;
+                                if (idb.objectStoreNames.contains("mcq_files")) {
+                                    const tx = idb.transaction("mcq_files", "readwrite");
+                                    const st = tx.objectStore("mcq_files");
+                                    ['full_all_bundle_6', 'full_notes_6', 'full_viva_6', 'full_b6_cloze_cards'].forEach(k => st.delete(k));
+                                }
+                            } catch (e) {}
+                        };
+                    } catch (e) {}
                     if ('caches' in window) {
                         const keys = await caches.keys();
                         for (let k of keys) {
@@ -11624,13 +11639,14 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
             return allFlashcards;
         }
 
-        async function fetchVivacardFilesFast(baseUrl) {
+        async function fetchVivacardFilesFast(baseUrl, bypassCache = false) {
             const letters = Array.from({ length: 26 }, (_, i) => String.fromCharCode(97 + i));
+            const cacheBuster = bypassCache ? `?nocache=${Date.now()}` : '';
             const fetchSingle = async (char) => {
                 const ctrl = new AbortController();
                 const timer = setTimeout(() => ctrl.abort(), 15000);
                 try {
-                    const res = await fetch(`${baseUrl}${char}.json`, { cache: 'default', signal: ctrl.signal });
+                    const res = await fetch(`${baseUrl}${char}.json${cacheBuster}`, { cache: bypassCache ? 'no-store' : 'default', signal: ctrl.signal });
                     clearTimeout(timer);
                     if (res.status === 404) return { __notFound: true };
                     if (!res.ok) return null;
@@ -21129,8 +21145,8 @@ REQUIREMENTS:
             const block = normalizeBlockName(appState.academicBlock);
             const bNum = blockToNum[block] || block;
 
-            if (![2, 4, 5, 8, 9].includes(parseInt(bNum))) {
-                alert("Past papers are currently only available for Block II, Block IV, Block V, Block VIII, and Block IX.");
+            if (![2, 4, 5, 6, 8, 9].includes(parseInt(bNum))) {
+                alert("Past papers are currently only available for Block II, Block IV, Block V, Block VI, Block VIII, and Block IX.");
                 return;
             }
 
@@ -21140,6 +21156,7 @@ REQUIREMENTS:
             try {
                 if (!PAST_PAPERS_CACHE[block]) {
                     const candidateUrls = [
+                        `/pastb${bNum}.json?nocache=${Date.now()}`,
                         `./pastb${bNum}.json?nocache=${Date.now()}`,
                         `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/pastb${bNum}.json?nocache=${Date.now()}`,
                         `https://cdn.jsdelivr.net/gh/pulstyle02-maker/Checkout-page@main/pastb${bNum}.json?nocache=${Date.now()}`
@@ -29082,57 +29099,108 @@ window.addEventListener('resize', () => {
             return parsed;
         }
 
-        function mergeUnifiedBundleIntoCaches(bNum) {
+        function mergeUnifiedBundleIntoCaches(bNum, replaceAll = false) {
             const bundle = ALL_BUNDLE_CACHE[bNum];
             if (!bundle) return;
             const activeBNum = getCurrentBlockNum();
+            const shouldReplace = replaceAll || bNum === 6;
+
+            if (shouldReplace) {
+                NOTES_CACHE[bNum] = bundle.notes || [];
+                FLASH_CACHE[bNum] = bundle.flashcards || [];
+                CLOZE_CACHE[bNum] = bundle.cloze || [];
+                ONELINERS_CACHE[bNum] = bundle.oneliners || [];
+                if (bNum === activeBNum) {
+                    APP_DATA.allNotes = NOTES_CACHE[bNum];
+                    APP_DATA.allFlashcards = FLASH_CACHE[bNum];
+                    APP_DATA.allClozeCards = CLOZE_CACHE[bNum];
+                    APP_DATA.allOneLiners = ONELINERS_CACHE[bNum];
+                }
+                cacheFile(`full_notes_${bNum}`, NOTES_CACHE[bNum]);
+                cacheFile(`full_viva_${bNum}`, FLASH_CACHE[bNum]);
+                saveVivaLocalFast(bNum, FLASH_CACHE[bNum]);
+                if (bNum === 9) B9_CLOZE_CACHE = deduplicateBundleItems(bundle.cloze, B9_CLOZE_CACHE, c => `${normalizeLOCode(c.loCode)}::${(c.text || '').trim().toLowerCase()}`);
+                return;
+            }
 
             if (bundle.notes.length > 0) {
-                NOTES_CACHE[bNum] = deduplicateBundleItems(NOTES_CACHE[bNum], bundle.notes, n => `${normalizeLOCode(n.loCode)}::${(n.topicTitle || '').trim().toLowerCase()}`);
+                NOTES_CACHE[bNum] = deduplicateBundleItems(bundle.notes, NOTES_CACHE[bNum], n => `${normalizeLOCode(n.loCode)}::${(n.topicTitle || '').trim().toLowerCase()}`);
                 if (bNum === activeBNum) APP_DATA.allNotes = NOTES_CACHE[bNum];
             }
             if (bundle.flashcards.length > 0) {
-                FLASH_CACHE[bNum] = deduplicateBundleItems(FLASH_CACHE[bNum], bundle.flashcards, c => `${normalizeLOCode(c.loCode)}::${(c.front || '').trim().toLowerCase()}`);
+                FLASH_CACHE[bNum] = deduplicateBundleItems(bundle.flashcards, FLASH_CACHE[bNum], c => `${normalizeLOCode(c.loCode)}::${(c.front || '').trim().toLowerCase()}`);
                 if (bNum === activeBNum) APP_DATA.allFlashcards = FLASH_CACHE[bNum];
             }
             if (bundle.cloze.length > 0) {
-                CLOZE_CACHE[bNum] = deduplicateBundleItems(CLOZE_CACHE[bNum], bundle.cloze, c => `${normalizeLOCode(c.loCode)}::${(c.text || '').trim().toLowerCase()}`);
+                CLOZE_CACHE[bNum] = deduplicateBundleItems(bundle.cloze, CLOZE_CACHE[bNum], c => `${normalizeLOCode(c.loCode)}::${(c.text || '').trim().toLowerCase()}`);
                 if (bNum === activeBNum) APP_DATA.allClozeCards = CLOZE_CACHE[bNum];
-                if (bNum === 9) B9_CLOZE_CACHE = deduplicateBundleItems(B9_CLOZE_CACHE, bundle.cloze, c => `${normalizeLOCode(c.loCode)}::${(c.text || '').trim().toLowerCase()}`);
+                if (bNum === 9) B9_CLOZE_CACHE = deduplicateBundleItems(bundle.cloze, B9_CLOZE_CACHE, c => `${normalizeLOCode(c.loCode)}::${(c.text || '').trim().toLowerCase()}`);
             }
             if (bundle.oneliners.length > 0) {
-                ONELINERS_CACHE[bNum] = deduplicateBundleItems(ONELINERS_CACHE[bNum], bundle.oneliners, o => `${normalizeLOCode(o.loCode)}::${(o.statement || '').trim().toLowerCase()}`);
+                ONELINERS_CACHE[bNum] = deduplicateBundleItems(bundle.oneliners, ONELINERS_CACHE[bNum], o => `${normalizeLOCode(o.loCode)}::${(o.statement || '').trim().toLowerCase()}`);
                 if (bNum === activeBNum) APP_DATA.allOneLiners = ONELINERS_CACHE[bNum];
             }
         }
 
-        async function fetchAllBundleFilesFast(bNum, useRawFirst = false) {
+        async function fetchAllBundleFilesFast(bNum, useRawFirst = false, bypassCache = false) {
             const cdnBase = `https://cdn.jsdelivr.net/gh/pulstyle02-maker/Checkout-page@main/b${bNum}A`;
             const rawBase = `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/b${bNum}A`;
-            let rawList = await fetchVivacardFilesFast(useRawFirst ? rawBase : cdnBase);
-            if ((!rawList || rawList.length === 0) && !useRawFirst) {
-                rawList = await fetchVivacardFilesFast(rawBase);
+            const primary = useRawFirst ? rawBase : cdnBase;
+            const secondary = useRawFirst ? cdnBase : rawBase;
+            let rawList = await fetchVivacardFilesFast(primary, bypassCache);
+            if (!rawList || rawList.length === 0) {
+                rawList = await fetchVivacardFilesFast(secondary, bypassCache);
             }
             return parseUnifiedBundlePayloads(rawList || []);
         }
 
         async function prefetchCurrentBlockAllBundles(targetBNum = null) {
             const bNum = targetBNum || getCurrentBlockNum();
-            const cacheKey = `full_all_bundle_${bNum}`;
-            if (ALL_BUNDLE_CACHE[bNum]) { mergeUnifiedBundleIntoCaches(bNum); return ALL_BUNDLE_CACHE[bNum]; }
+            const isBlock6 = (bNum === 6);
+            const cacheKey = isBlock6 ? `full_all_bundle_6_v2` : `full_all_bundle_${bNum}`;
+            if (ALL_BUNDLE_CACHE[bNum]) { mergeUnifiedBundleIntoCaches(bNum, isBlock6); return ALL_BUNDLE_CACHE[bNum]; }
+
+            const hasItems = (obj) => obj && ((obj.notes?.length || 0) + (obj.flashcards?.length || 0) + (obj.cloze?.length || 0) + (obj.oneliners?.length || 0) > 0);
+
+            // For Block 6: when online, always fetch fresh from GitHub Raw first (bypasses stale jsDelivr & IndexedDB cache)
+            if (isBlock6 && navigator.onLine) {
+                if (window.ACTIVE_ALL_BUNDLE_PROMISE[bNum]) return await window.ACTIVE_ALL_BUNDLE_PROMISE[bNum];
+                window.ACTIVE_ALL_BUNDLE_PROMISE[bNum] = (async () => {
+                    try {
+                        const fresh = await fetchAllBundleFilesFast(bNum, true, true);
+                        if (hasItems(fresh)) {
+                            ALL_BUNDLE_CACHE[bNum] = fresh;
+                            await cacheFile(cacheKey, fresh);
+                            mergeUnifiedBundleIntoCaches(bNum, true);
+                            return fresh;
+                        }
+                    } catch (e) {}
+                    // Offline/network-error fallback to IndexedDB
+                    try {
+                        const cached = await getCachedFile(cacheKey);
+                        if (hasItems(cached)) {
+                            ALL_BUNDLE_CACHE[bNum] = cached;
+                            mergeUnifiedBundleIntoCaches(bNum, true);
+                            return cached;
+                        }
+                    } catch (e) {}
+                    return { notes: [], flashcards: [], cloze: [], oneliners: [] };
+                })().finally(() => { delete window.ACTIVE_ALL_BUNDLE_PROMISE[bNum]; });
+                return await window.ACTIVE_ALL_BUNDLE_PROMISE[bNum];
+            }
 
             const timestamp = await getCacheTimestamp(cacheKey);
             if (isCacheFresh(timestamp)) {
                 const cached = await getCachedFile(cacheKey);
-                if (cached && ((cached.notes?.length || 0) + (cached.flashcards?.length || 0) + (cached.cloze?.length || 0) + (cached.oneliners?.length || 0) > 0)) {
+                if (hasItems(cached)) {
                     ALL_BUNDLE_CACHE[bNum] = cached;
-                    mergeUnifiedBundleIntoCaches(bNum);
+                    mergeUnifiedBundleIntoCaches(bNum, isBlock6);
                     if (navigator.onLine) {
-                        fetchAllBundleFilesFast(bNum, true).then(fresh => {
-                            if ((fresh.notes.length + fresh.flashcards.length + fresh.cloze.length + fresh.oneliners.length) > 0) {
+                        fetchAllBundleFilesFast(bNum, true, true).then(fresh => {
+                            if (hasItems(fresh)) {
                                 ALL_BUNDLE_CACHE[bNum] = fresh;
                                 cacheFile(cacheKey, fresh);
-                                mergeUnifiedBundleIntoCaches(bNum);
+                                mergeUnifiedBundleIntoCaches(bNum, isBlock6);
                             }
                         }).catch(() => {});
                     }
@@ -29143,11 +29211,11 @@ window.addEventListener('resize', () => {
             if (window.ACTIVE_ALL_BUNDLE_PROMISE[bNum]) return await window.ACTIVE_ALL_BUNDLE_PROMISE[bNum];
             window.ACTIVE_ALL_BUNDLE_PROMISE[bNum] = (async () => {
                 try {
-                    const parsed = await fetchAllBundleFilesFast(bNum, false);
-                    if ((parsed.notes.length + parsed.flashcards.length + parsed.cloze.length + parsed.oneliners.length) > 0) {
+                    const parsed = await fetchAllBundleFilesFast(bNum, isBlock6, isBlock6);
+                    if (hasItems(parsed)) {
                         ALL_BUNDLE_CACHE[bNum] = parsed;
                         cacheFile(cacheKey, parsed);
-                        mergeUnifiedBundleIntoCaches(bNum);
+                        mergeUnifiedBundleIntoCaches(bNum, isBlock6);
                     }
                     return parsed;
                 } catch (e) {
@@ -29159,24 +29227,32 @@ window.addEventListener('resize', () => {
             return await window.ACTIVE_ALL_BUNDLE_PROMISE[bNum];
         }
 
-        // Preserve independent b{num}Na..z + b{num}flasha..z AND merge b{num}Aa..z
+        // Preserve independent b{num}Na..z + b{num}flasha..z AND merge b{num}Aa..z (Block 6 uses fresh bundle directly)
         const _origPrefetchNotes = prefetchCurrentBlockNotes;
         prefetchCurrentBlockNotes = async function() {
             const bNum = getCurrentBlockNum();
-            const bundlePromise = prefetchCurrentBlockAllBundles(bNum);
+            const bundle = await prefetchCurrentBlockAllBundles(bNum);
+            if (bNum === 6 && bundle && (bundle.notes?.length || 0) > 0) {
+                mergeUnifiedBundleIntoCaches(bNum, true);
+                if (bNum === getCurrentBlockNum()) APP_DATA.allNotes = NOTES_CACHE[bNum] || [];
+                return;
+            }
             await _origPrefetchNotes();
-            await bundlePromise;
-            mergeUnifiedBundleIntoCaches(bNum);
+            mergeUnifiedBundleIntoCaches(bNum, bNum === 6);
             if (bNum === getCurrentBlockNum()) APP_DATA.allNotes = NOTES_CACHE[bNum] || [];
         };
 
         const _origPrefetchVivacards = prefetchCurrentBlockVivacards;
         prefetchCurrentBlockVivacards = async function() {
             const bNum = getCurrentBlockNum();
-            const bundlePromise = prefetchCurrentBlockAllBundles(bNum);
+            const bundle = await prefetchCurrentBlockAllBundles(bNum);
+            if (bNum === 6 && bundle && (bundle.flashcards?.length || 0) > 0) {
+                mergeUnifiedBundleIntoCaches(bNum, true);
+                if (bNum === getCurrentBlockNum()) APP_DATA.allFlashcards = FLASH_CACHE[bNum] || [];
+                return;
+            }
             await _origPrefetchVivacards();
-            await bundlePromise;
-            mergeUnifiedBundleIntoCaches(bNum);
+            mergeUnifiedBundleIntoCaches(bNum, bNum === 6);
             if (bNum === getCurrentBlockNum()) APP_DATA.allFlashcards = FLASH_CACHE[bNum] || [];
         };
 
