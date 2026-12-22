@@ -22,8 +22,8 @@
                 short_name: "Blockify",
                 start_url: startUrl,
                 scope: "/",
-                display: "fullscreen",
-                display_override: ["fullscreen", "standalone"],
+                display: "standalone",
+                display_override: ["standalone", "fullscreen"],
                 orientation: "portrait",
                 background_color: "#09090B",
                 theme_color: "#10b981",
@@ -263,12 +263,13 @@
         @keyframes typingWave {
             0%, 80%, 100% { transform: scale(0.4); opacity: 0.5; }
             40% { transform: scale(1); opacity: 1; }
-        }        /* iOS True Edge-to-Edge Bezel Fill (Fixed inset: 0, No 100vh / 100dvh Gaps) */
+        }        /* iOS True Edge-to-Edge Bezel Fill (Fixes iPhone standalone PWA top/bottom bars) */
         html {
-            position: fixed !important;
-            inset: 0 !important;
+            position: relative !important;
             width: 100% !important;
             height: 100% !important;
+            min-height: 100vh !important;
+            min-height: 100lvh !important;
             margin: 0 !important;
             padding: 0 !important;
             overflow: hidden !important;
@@ -277,10 +278,12 @@
         }
 
         body {
-            position: fixed !important;
-            inset: 0 !important;
+            position: relative !important;
             width: 100% !important;
-            height: 100% !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            height: var(--app-vh, 100dvh) !important;
+            min-height: 100lvh !important;
             margin: 0 !important;
             padding: 0 !important;
             overflow: hidden !important;
@@ -296,12 +299,17 @@
             color: #f4f4f5;
         }
 
-        /* Root App Container: strictly pinned inset: 0, flex column, zero viewport height hacks */
+        /* Root App Container: spans physical screen edge-to-edge behind notch & home indicator */
         #app-container {
             position: fixed !important;
-            inset: 0 !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
             width: 100% !important;
-            height: 100% !important;
+            height: 100vh !important;
+            height: 100dvh !important;
+            height: var(--app-vh, 100dvh) !important;
             margin: 0 !important;
             padding: 0 !important;
             overflow: hidden !important;
@@ -519,7 +527,7 @@
     left: 50% !important;
     transform: translateX(-50%) translateZ(0) !important;
     -webkit-transform: translateX(-50%) translateZ(0) !important;
-    bottom: 8px !important;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px) !important;
     width: 92% !important;
     max-width: 380px !important;
     height: 58px !important;
@@ -698,7 +706,7 @@ html.dark #bottom-nav {
         }
 
         /* Responsive Notch & Home Bar Adjustments */        .safe-pt { padding-top: calc(max(1rem, env(safe-area-inset-top)) + 0.25rem); }
-        .safe-pb { padding-bottom: 0px !important; }
+        .safe-pb { padding-bottom: env(safe-area-inset-bottom, 0px) !important; }
 
         /* SVG Gradient Classes */
         .stroke-gradient { stroke: url(#iconGrad) !important; }
@@ -1778,18 +1786,25 @@ backface-visibility: hidden;
     transition: background-color 0.25s ease;
 }
 
-/* 3. Headers own the top notch inset; bottom controls naturally clear the home-bar via safe-area */
+/* 3. Headers own the top notch inset; bottom controls clear the home indicator via safe-area */
 .safe-pt {
     padding-top: calc(env(safe-area-inset-top, 0px) + 0.5rem) !important;
 }
 #mcq-action-container {
-    padding-bottom: 0.65rem !important;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.65rem) !important;
 }
 #screen-lo_selection .shrink-0.pt-2\.5 {
-    padding-bottom: 0.65rem !important;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.65rem) !important;
 }
 #b9-cloze-view {
-    padding-bottom: 0.85rem !important;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.85rem) !important;
+}
+#gamify-sticky-footer,
+#learn-footer-dock {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.85rem) !important;
+}
+#screen-blockifai #blockifai-input-wrapper {
+    margin-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* 4. Prevent any transform/offset from shifting the whole app */
@@ -11738,17 +11753,75 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
             } catch (e) {}
         }
 
+        function normalizeBlock6SyllabusPayload(parsed) {
+            if (!parsed) return [];
+            const rawList = Array.isArray(parsed)
+                ? parsed
+                : (parsed.syllabus || parsed.modules || parsed.data || parsed.items || (typeof parsed === 'object' ? [parsed] : []));
+
+            const normalizeLO = (lo) => {
+                if (typeof lo === 'string') return { objective: lo.trim(), detailedTopics: [] };
+                if (!lo || typeof lo !== 'object') return null;
+                const objText = lo.objective || (lo.code && lo.title ? `${lo.code}. ${lo.title}` : (lo.title || lo.code || lo.text || ''));
+                if (!objText) return null;
+                const topics = Array.isArray(lo.detailedTopics) ? lo.detailedTopics : (Array.isArray(lo.topics) ? lo.topics : []);
+                return { objective: String(objText).trim(), detailedTopics: topics };
+            };
+
+            const flattened = [];
+            rawList.forEach(entry => {
+                if (!entry || typeof entry !== 'object') return;
+                const modName = entry.moduleName || entry.module || entry.module_name || entry.name || 'Block VI';
+                const yr = entry.year || '2nd';
+                const blk = entry.block || 'VI';
+
+                if (Array.isArray(entry.subjects)) {
+                    entry.subjects.forEach(sub => {
+                        if (!sub || typeof sub !== 'object') return;
+                        const subName = sub.subject || sub.subjectName || sub.name || 'General';
+                        const rawLOs = sub.learningObjectives || sub.objectives || sub.los || [];
+                        flattened.push({
+                            year: sub.year || yr,
+                            block: sub.block || blk,
+                            moduleName: sub.moduleName || modName,
+                            subject: subName,
+                            learningObjectives: rawLOs.map(normalizeLO).filter(Boolean)
+                        });
+                    });
+                } else {
+                    const rawLOs = entry.learningObjectives || entry.objectives || entry.los || [];
+                    flattened.push({
+                        ...entry,
+                        year: yr,
+                        block: blk,
+                        moduleName: modName,
+                        subject: entry.subject || entry.subjectName || 'General',
+                        learningObjectives: Array.isArray(rawLOs) ? rawLOs.map(normalizeLO).filter(Boolean) : []
+                    });
+                }
+            });
+
+            return flattened.filter(it => it.learningObjectives && it.learningObjectives.length > 0);
+        }
+
         async function fetchSyllabus() {
             const currentBlockNorm = normalizeBlockName(appState.academicBlock);
             appState.academicYear = getYearForBlock(currentBlockNorm);
-            const is3rdYear = (appState.academicYear === '3rd' || currentBlockNorm === 'VII' || currentBlockNorm === 'VIII' || currentBlockNorm === 'IX');
-            const syllabusKey = is3rdYear ? 'syllabus_3rd_b8_b9_v15' : `syllabus_${appState.academicYear}`;
+            const isBlock6 = (currentBlockNorm === 'VI');
+            const is3rdYear = (!isBlock6 && (appState.academicYear === '3rd' || currentBlockNorm === 'VII' || currentBlockNorm === 'VIII' || currentBlockNorm === 'IX'));
+            const syllabusKey = isBlock6 ? 'syllabus_block6_v1' : (is3rdYear ? 'syllabus_3rd_b8_b9_v15' : `syllabus_${appState.academicYear}`);
             const flightKey = `${appState.academicYear}_${currentBlockNorm}`;
 
             if (window.__SYLLABUS_IN_FLIGHT_KEY__ === flightKey && window.__SYLLABUS_IN_FLIGHT_PROMISE__) {
                 return window.__SYLLABUS_IN_FLIGHT_PROMISE__;
             }
             window.__SYLLABUS_IN_FLIGHT_KEY__ = flightKey;
+
+            const refreshVisibleCurriculumUI = () => {
+                if (appState.currentScreen === 'module_selection') renderModulesAndSubjects();
+                else if (appState.currentScreen === 'explore') renderInteractiveSyllabusTab();
+                else if (appState.currentScreen === 'lo_selection') renderLOs();
+            };
 
             const scheduleStaggeredPrefetch = () => {
                 // Stagger background tasks cleanly so iOS PWA never hits WebKit memory spikes
@@ -11782,8 +11855,9 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                         const ts = await getCacheTimestamp(syllabusKey);
                         const localSyllabus = await getCachedFile(syllabusKey) || JSON.parse(localStorage.getItem(syllabusKey) || 'null');
                         if (localSyllabus && localSyllabus.length > 0) {
-                            APP_DATA.rawSyllabus = localSyllabus;
+                            APP_DATA.rawSyllabus = isBlock6 ? normalizeBlock6SyllabusPayload(localSyllabus) : localSyllabus;
                             buildSyllabusTree();
+                            refreshVisibleCurriculumUI();
                             scheduleStaggeredPrefetch();
                             hydratedFromCache = true;
                             if (isCacheFresh(ts, 6 * 60 * 60 * 1000)) return;
@@ -11792,11 +11866,19 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
 
                     // 2. Network fetch / silent refresh
                     if (navigator.onLine) {
-                        const syllabusFile = is3rdYear ? '3rdyearsyllabus.json' : `${appState.academicYear}yearsyllabus.json`;
-                        const syllabusUrls = [
-                            `https://cdn.jsdelivr.net/gh/pulstyle02-maker/Checkout-page@main/${syllabusFile}`,
-                            `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/${syllabusFile}?t=${Date.now()}`
-                        ];
+                        const syllabusFile = isBlock6
+                            ? 'block6.json'
+                            : (is3rdYear ? '3rdyearsyllabus.json' : `${appState.academicYear}yearsyllabus.json`);
+                        const syllabusUrls = isBlock6
+                            ? [
+                                `https://cdn.jsdelivr.net/gh/pulstyle02-maker/Checkout-page@main/block6.json`,
+                                `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/block6.json?t=${Date.now()}`,
+                                `./block6.json?t=${Date.now()}`
+                              ]
+                            : [
+                                `https://cdn.jsdelivr.net/gh/pulstyle02-maker/Checkout-page@main/${syllabusFile}`,
+                                `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/${syllabusFile}?t=${Date.now()}`
+                              ];
 
                         let data = null;
                         for (const url of syllabusUrls) {
@@ -11804,8 +11886,13 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                                 const res = await fetch(url, { cache: 'default' });
                                 if (res.ok) {
                                     const parsed = await res.json();
-                                    const items = Array.isArray(parsed) ? parsed : (parsed.syllabus || parsed.modules || []);
-                                    if (!is3rdYear || items.some(it => normalizeBlockName(it.block) === 'IX')) {
+                                    const items = isBlock6
+                                        ? normalizeBlock6SyllabusPayload(parsed)
+                                        : (Array.isArray(parsed) ? parsed : (parsed.syllabus || parsed.modules || []));
+                                    const isValid = isBlock6
+                                        ? items.length > 0
+                                        : (!is3rdYear || items.some(it => normalizeBlockName(it.block) === 'IX'));
+                                    if (isValid) {
                                         data = items;
                                         break;
                                     }
@@ -11816,6 +11903,7 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                         if (data && data.length > 0) {
                             APP_DATA.rawSyllabus = data;
                             buildSyllabusTree();
+                            refreshVisibleCurriculumUI();
                             cacheFile(syllabusKey, APP_DATA.rawSyllabus);
                             try { localStorage.setItem(syllabusKey, JSON.stringify(APP_DATA.rawSyllabus)); } catch(e) {}
                             if (!hydratedFromCache) scheduleStaggeredPrefetch();
@@ -11826,6 +11914,7 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                     if (!hydratedFromCache) {
                         APP_DATA.rawSyllabus = [];
                         buildSyllabusTree();
+                        refreshVisibleCurriculumUI();
                     }
                 } finally {
                     if (window.__SYLLABUS_IN_FLIGHT_KEY__ === flightKey) {
@@ -31972,8 +32061,45 @@ Return ONLY valid JSON:
 
         // ================= iOS NATIVE BEZEL LOCK & OVERSCROLL ENGINE =================
         (function lockIosLayer() {
-            // Intentionally free of visualViewport height overrides and window.scrollTo.
-            // CSS 100dvh + position:fixed inset:0 permanently locks the app to 100% physical bounds.
+            const isIphoneOrIpod = /iPhone|iPod/.test(navigator.userAgent);
+            const isStandalonePwa = (window.navigator.standalone === true) ||
+                (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+                (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches);
+
+            function syncFullViewportHeight() {
+                if (isIphoneOrIpod && isStandalonePwa) {
+                    const isPortrait = window.matchMedia('(orientation: portrait)').matches;
+                    // On notched/Dynamic Island iPhones in standalone black-translucent mode,
+                    // innerHeight is shorter than screen.height by env(safe-area-inset-top).
+                    const targetH = isPortrait
+                        ? Math.max(window.screen.height, window.innerHeight)
+                        : Math.max(window.innerHeight, Math.min(window.screen.width, window.screen.height));
+                    document.documentElement.style.setProperty('--app-vh', `${Math.round(targetH)}px`);
+                } else {
+                    document.documentElement.style.removeProperty('--app-vh');
+                }
+            }
+
+            syncFullViewportHeight();
+            window.addEventListener('orientationchange', () => setTimeout(syncFullViewportHeight, 150));
+            window.addEventListener('pageshow', syncFullViewportHeight);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) setTimeout(syncFullViewportHeight, 50);
+            });
+
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', () => {
+                    if (!isIphoneOrIpod || !isStandalonePwa) return;
+                    const active = document.activeElement;
+                    const isTyping = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
+                    if (isTyping && window.visualViewport.height < window.screen.height * 0.78) {
+                        document.documentElement.style.setProperty('--app-vh', `${Math.round(window.visualViewport.height)}px`);
+                    } else {
+                        syncFullViewportHeight();
+                    }
+                });
+            }
+
             document.addEventListener('touchmove', (e) => {
                 let target = e.target;
                 while (target && target !== document.body && target !== document.documentElement) {
