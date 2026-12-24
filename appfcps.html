@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Blockify FCPS">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<title>Blockify FCPS</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      fontFamily: { sans: ['Inter','-apple-system','BlinkMacSystemFont','"SF Pro Text"','system-ui','sans-serif'] },
+      colors: {
+        emerald: { 50:'#ecfdf5', 100:'#d1fae5', 500:'#10b981', 600:'#059669', 700:'#0f766e', 800:'#0f382c', 900:'#0a261e' },
+        ink: { bg:'#f6f7f9', surface:'#ffffff', line:'#e4e7ec', darkBg:'#0c0e11', darkSurface:'#13161b', darkLine:'#222730' }
+      }
+    }
+  }
+};
+</script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore-compat.js"></script>
+
+<style>
+  :root { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  * { -webkit-tap-highlight-color: transparent; }
+  body { background:#f6f7f9; color:#111827; font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif; }
+  html.dark body { background:#0c0e11; color:#e5e7eb; }
+  .panel { background:#fff; border:1px solid #e4e7ec; border-radius:10px; }
+  html.dark .panel { background:#13161b; border-color:#222730; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .no-sb::-webkit-scrollbar { display:none; } .no-sb { scrollbar-width:none; }
+  .opt-struck { text-decoration: line-through; opacity: .4; }
+  .prose-q h2,.prose-q h3 { font-weight:600; margin:.9rem 0 .35rem; color:#111827; }
+  html.dark .prose-q h2, html.dark .prose-q h3 { color:#f3f4f6; }
+  .prose-q p { margin:.35rem 0; line-height:1.62; }
+  .prose-q ul { list-style:disc; padding-left:1.25rem; margin:.35rem 0; }
+  .prose-q ol { list-style:decimal; padding-left:1.25rem; margin:.35rem 0; }
+  .prose-q li { margin:.2rem 0; line-height:1.58; }
+  .prose-q table { width:100%; border-collapse:collapse; margin:.65rem 0; font-size:12.5px; }
+  .prose-q th,.prose-q td { border:1px solid #d1d5db; padding:6px 9px; text-align:left; vertical-align:top; }
+  html.dark .prose-q th, html.dark .prose-q td { border-color:#2e3440; }
+  .prose-q th { background:#f0f4f3; font-weight:600; }
+  html.dark .prose-q th { background:#1a2026; }
+  .ex-scale-sm { font-size:14px; line-height:1.58; }
+  .ex-scale-md { font-size:15.5px; line-height:1.66; }
+  .ex-scale-lg { font-size:17.5px; line-height:1.72; }
+</style>
+</head>
+<body class="antialiased min-h-screen">
+
+<!-- Brand Symbols -->
+<svg class="hidden" aria-hidden="true">
+  <defs>
+    <symbol id="logo-cube" viewBox="0 0 100 100">
+      <g stroke="currentColor" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round" fill="none">
+        <path d="M50 7 L69 18 L69 40 L50 51 L31 40 L31 18 Z"/><path d="M50 29 L31 18 M50 29 L69 18 M50 29 L50 51"/>
+        <path d="M30 42 L49 53 L49 75 L30 86 L11 75 L11 53 Z"/><path d="M30 64 L11 53 M30 64 L49 53 M30 64 L30 86"/>
+        <path d="M70 42 L89 53 L89 75 L70 86 L51 75 L51 53 Z"/><path d="M70 64 L51 53 M70 64 L89 53 M70 64 L70 86"/>
+      </g>
+    </symbol>
+    <symbol id="logo-ai" viewBox="0 0 100 100">
+      <path d="M36 15 L64 15 L64 39 L50 22 L36 39 Z" fill="currentColor"/>
+      <path d="M36 85 L64 85 L64 61 L50 78 L36 61 Z" fill="currentColor"/>
+      <path d="M15 36 L15 64 L39 64 L22 50 L39 36 Z" fill="#10b981"/>
+      <path d="M85 36 L85 64 L61 64 L78 50 L61 36 Z" fill="#10b981"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- Toast -->
+<div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[120] px-4 py-2 rounded-md text-xs font-medium shadow-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"></div>
+
+<!-- Loader -->
+<div id="loader" class="fixed inset-0 z-[110] bg-ink-bg dark:bg-ink-darkBg flex flex-col items-center justify-center gap-2.5">
+  <div class="w-6 h-6 rounded-full border-2 border-zinc-300 dark:border-zinc-700 border-t-emerald-700 dark:border-t-emerald-500 animate-spin"></div>
+  <span id="loader-text" class="text-xs font-medium text-zinc-500">Loading</span>
+</div>
+
+<!-- ==================== AUTH ==================== -->
+<div id="view-auth" class="hidden min-h-screen flex flex-col lg:flex-row">
+  <div class="bg-[#0f382c] text-white px-7 py-10 lg:p-14 lg:w-[44%] flex flex-col justify-between">
+    <div class="flex items-center gap-2.5">
+      <svg class="w-7 h-7 text-emerald-500"><use href="#logo-cube"/></svg>
+      <span class="text-lg font-semibold tracking-tight">blockify <span class="text-emerald-500 font-medium">FCPS</span></span>
+    </div>
+    <div class="my-8 lg:my-0 max-w-sm">
+      <h1 class="text-2xl lg:text-3xl font-semibold tracking-tight leading-snug">FCPS Part 1 &amp; Part 2 question bank.</h1>
+      <p class="mt-3 text-sm text-emerald-100/75 leading-relaxed">Structured practice for Paper 1, Paper 2, written cases, and TOACS stations with explanations and tutor support.</p>
+      <div class="mt-6 pt-5 border-t border-white/10 grid grid-cols-2 gap-4 text-xs">
+        <div><div class="text-white font-semibold">Part 1</div><div class="text-emerald-100/65 mt-0.5">Paper 1 &amp; Paper 2</div></div>
+        <div><div class="text-white font-semibold">Part 2</div><div class="text-emerald-100/65 mt-0.5">Written &amp; TOACS</div></div>
+      </div>
+    </div>
+    <div class="text-[11px] text-emerald-100/45 hidden lg:block">Blockify FCPS</div>
+  </div>
+
+  <div class="flex-1 flex items-center justify-center p-6 sm:p-10 bg-white dark:bg-[#0c0e11]">
+    <div class="w-full max-w-[360px]">
+      <h2 id="auth-heading" class="text-xl font-semibold tracking-tight mb-1">Sign in</h2>
+      <p class="text-xs text-zinc-500 mb-6">Use your Blockify account to continue.</p>
+
+      <div id="auth-err" class="hidden mb-3 px-3 py-2.5 rounded-md bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-medium"></div>
+      <div id="auth-ok" class="hidden mb-3 px-3 py-2.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-medium"></div>
+
+      <form onsubmit="handleAuth(event)" class="space-y-3.5">
+        <div id="auth-name-wrap" class="hidden">
+          <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Full name</label>
+          <input id="auth-name" type="text" autocomplete="name" class="w-full h-10 px-3 rounded-md bg-white dark:bg-[#13161b] border border-zinc-300 dark:border-zinc-700 focus:border-emerald-700 dark:focus:border-emerald-500 outline-none text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Email</label>
+          <input id="auth-email" type="text" required autocomplete="username" placeholder="name@example.com" class="w-full h-10 px-3 rounded-md bg-white dark:bg-[#13161b] border border-zinc-300 dark:border-zinc-700 focus:border-emerald-700 dark:focus:border-emerald-500 outline-none text-sm">
+        </div>
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label class="text-xs font-medium text-zinc-600 dark:text-zinc-400">Password</label>
+            <button type="button" onclick="handleReset()" class="text-[11px] font-medium text-emerald-700 dark:text-emerald-500 hover:underline">Forgot?</button>
+          </div>
+          <input id="auth-pass" type="password" required autocomplete="current-password" class="w-full h-10 px-3 rounded-md bg-white dark:bg-[#13161b] border border-zinc-300 dark:border-zinc-700 focus:border-emerald-700 dark:focus:border-emerald-500 outline-none text-sm">
+        </div>
+        <button id="auth-btn" type="submit" class="w-full h-10 rounded-md bg-[#0f766e] hover:bg-[#0d655e] text-white font-semibold text-sm transition">Sign in</button>
+      </form>
+
+      <div class="mt-5 pt-5 border-t border-zinc-200 dark:border-zinc-800 space-y-2.5 text-center text-xs">
+        <button id="auth-toggle-btn" onclick="toggleAuthMode()" class="text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white font-medium">Need an account? Create one</button>
+        <div><button onclick="enterGuest()" class="text-emerald-700 dark:text-emerald-500 font-medium hover:underline">Continue as guest</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== APP SHELL ==================== -->
+<div id="view-app" class="hidden min-h-screen flex">
+
+  <!-- Desktop Sidebar -->
+  <aside class="hidden lg:flex w-56 shrink-0 flex-col bg-white dark:bg-[#111419] border-r border-ink-line dark:border-ink-darkLine sticky top-0 h-screen">
+    <div class="h-13 px-4 flex items-center gap-2 border-b border-ink-line dark:border-ink-darkLine py-3">
+      <svg class="w-6 h-6 text-emerald-700 dark:text-emerald-500 shrink-0"><use href="#logo-cube"/></svg>
+      <span class="font-semibold text-[14.5px] tracking-tight">blockify <span class="text-emerald-700 dark:text-emerald-500">FCPS</span></span>
+    </div>
+
+    <div class="p-3 border-b border-ink-line dark:border-ink-darkLine">
+      <div class="grid grid-cols-2 bg-zinc-100 dark:bg-zinc-900 rounded-md p-0.5 text-[11px] font-medium">
+        <button data-track="part1" onclick="setTrack('part1')" class="py-1.5 rounded-[5px] transition">Part 1</button>
+        <button data-track="part2" onclick="setTrack('part2')" class="py-1.5 rounded-[5px] transition">Part 2</button>
+      </div>
+    </div>
+
+    <nav class="p-2.5 flex-1 space-y-0.5 text-[13px] font-medium">
+      <button data-nav="home" onclick="goPage('home')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-left"><i data-lucide="layout-grid" class="w-4 h-4"></i>Overview</button>
+      <button data-nav="create" onclick="goPage('create')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-left"><i data-lucide="plus-square" class="w-4 h-4"></i>Create Test</button>
+      <button data-nav="papers" onclick="goPage('papers')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-left"><i data-lucide="book-open" class="w-4 h-4"></i>Papers</button>
+      <button data-nav="history" onclick="goPage('history')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-left"><i data-lucide="history" class="w-4 h-4"></i>Previous Tests</button>
+      <button data-nav="stats" onclick="goPage('stats')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-left"><i data-lucide="bar-chart-2" class="w-4 h-4"></i>Performance</button>
+      <button data-nav="ai" onclick="goPage('ai')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-left"><svg class="w-4 h-4"><use href="#logo-ai"/></svg>BlockifAI</button>
+      <div id="admin-nav-wrap" class="hidden pt-2 mt-2 border-t border-ink-line dark:border-ink-darkLine">
+        <button data-nav="admin" onclick="goPage('admin')" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-left text-amber-700 dark:text-amber-400"><i data-lucide="shield" class="w-4 h-4"></i>Admin</button>
+      </div>
+    </nav>
+
+    <div class="p-3 border-t border-ink-line dark:border-ink-darkLine space-y-2">
+      <div class="flex items-center justify-between gap-2 px-1">
+        <div class="min-w-0">
+          <div id="side-user" class="text-xs font-semibold truncate">Doctor</div>
+          <div id="side-role" class="text-[10.5px] text-zinc-500">Account</div>
+        </div>
+        <button onclick="toggleTheme()" class="p-1.5 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-500" title="Theme"><i data-lucide="moon" class="w-4 h-4"></i></button>
+      </div>
+      <button onclick="signOut()" class="w-full py-1.5 px-2 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center gap-1.5"><i data-lucide="log-out" class="w-3.5 h-3.5"></i>Sign out</button>
+    </div>
+  </aside>
+
+  <!-- Main Area -->
+  <div class="flex-1 min-w-0 flex flex-col">
+    <header class="sticky top-0 z-30 h-13 py-2.5 px-4 lg:px-7 bg-white/95 dark:bg-[#111419]/95 backdrop-blur border-b border-ink-line dark:border-ink-darkLine flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2 min-w-0">
+        <svg class="w-5 h-5 text-emerald-700 dark:text-emerald-500 lg:hidden shrink-0"><use href="#logo-cube"/></svg>
+        <h2 id="top-title" class="text-sm lg:text-[15px] font-semibold tracking-tight truncate">Overview</h2>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div class="lg:hidden flex bg-zinc-100 dark:bg-zinc-900 rounded-md p-0.5 text-[10.5px] font-medium">
+          <button data-track="part1" onclick="setTrack('part1')" class="px-2 py-1 rounded-[4px]">P1</button>
+          <button data-track="part2" onclick="setTrack('part2')" class="px-2 py-1 rounded-[4px]">P2</button>
+        </div>
+        <button id="sync-btn" onclick="syncPaperFiles(true)" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-ink-line dark:border-ink-darkLine hover:bg-zinc-50 dark:hover:bg-zinc-800/70 text-xs font-medium text-zinc-600 dark:text-zinc-300"><i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i><span id="sync-label">Sync</span></button>
+        <button onclick="openLabs()" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-ink-line dark:border-ink-darkLine hover:bg-zinc-50 dark:hover:bg-zinc-800/70 text-xs font-medium text-zinc-600 dark:text-zinc-300"><i data-lucide="flask-conical" class="w-3.5 h-3.5"></i>Lab Values</button>
+        <button onclick="toggleTheme()" class="lg:hidden p-1.5 rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"><i data-lucide="moon" class="w-4 h-4"></i></button>
+        <button id="admin-top-btn" onclick="goPage('admin')" class="hidden lg:hidden px-2 py-1 rounded-md text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40">Admin</button>
+        <button onclick="signOut()" class="lg:hidden p-1.5 rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"><i data-lucide="log-out" class="w-4 h-4"></i></button>
+      </div>
+    </header>
+
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 lg:px-7 py-5 lg:py-6 pb-24 lg:pb-10">
+
+      <!-- 1. OVERVIEW -->
+      <section id="page-home" class="page space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="text-xs text-zinc-500" id="home-date">Today</p>
+            <h1 class="text-xl lg:text-2xl font-semibold tracking-tight mt-0.5" id="home-greeting">Welcome</h1>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="goPage('create')" class="px-4 py-2 rounded-md bg-[#0f766e] hover:bg-[#0d655e] text-white text-xs font-semibold transition">Create Test</button>
+            <button onclick="goPage('papers')" class="px-4 py-2 rounded-md border border-ink-line dark:border-ink-darkLine bg-white dark:bg-[#13161b] hover:bg-zinc-50 dark:hover:bg-zinc-800/70 text-xs font-semibold transition">Browse Papers</button>
+          </div>
+        </div>
+
+        <!-- Loading Strip -->
+        <div id="bank-progress" class="hidden panel px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
+          <div class="flex items-center gap-2 text-zinc-600 dark:text-zinc-300"><span class="w-3.5 h-3.5 rounded-full border-2 border-zinc-300 border-t-emerald-700 animate-spin"></span><span id="bank-progress-text">Loading question files...</span></div>
+          <span id="bank-progress-pct" class="font-mono font-medium text-zinc-500 tnum">0%</span>
+        </div>
+
+        <!-- Metric Strip -->
+        <div class="panel grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-ink-line dark:divide-ink-darkLine">
+          <div class="p-4"><div class="text-[11px] font-medium text-zinc-500">Accuracy</div><div id="kpi-acc" class="text-2xl font-semibold tnum mt-1">0%</div></div>
+          <div class="p-4 border-l border-ink-line dark:border-ink-darkLine lg:border-l-0"><div class="text-[11px] font-medium text-zinc-500">Used</div><div id="kpi-used" class="text-2xl font-semibold tnum mt-1">0</div></div>
+          <div class="p-4"><div class="text-[11px] font-medium text-zinc-500">Remaining</div><div id="kpi-rem" class="text-2xl font-semibold tnum mt-1">0</div></div>
+          <div class="p-4 border-l border-ink-line dark:border-ink-darkLine lg:border-l-0"><div class="text-[11px] font-medium text-zinc-500">Flagged</div><div id="kpi-flag" class="text-2xl font-semibold tnum mt-1">0</div></div>
+        </div>
+
+        <!-- Suspended Block -->
+        <div id="resume-bar" class="hidden panel p-4 flex flex-wrap items-center justify-between gap-3 border-l-[3px] border-l-[#0f766e]">
+          <div class="min-w-0">
+            <div class="text-[11px] font-medium text-emerald-700 dark:text-emerald-500">Suspended test</div>
+            <div id="resume-meta" class="text-sm font-semibold truncate mt-0.5"></div>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="discardSaved()" class="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">Discard</button>
+            <button onclick="resumeSaved()" class="px-4 py-1.5 rounded-md bg-[#0f766e] text-white text-xs font-semibold">Resume</button>
+          </div>
+        </div>
+
+        <!-- Papers Grid -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 id="home-papers-title" class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">FCPS Part 1</h3>
+            <span id="home-total-bank" class="text-[11px] text-zinc-500 tnum">0 questions</span>
+          </div>
+          <div id="home-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+
+        <!-- Quick Review Row -->
+        <div class="panel divide-y divide-ink-line dark:divide-ink-darkLine">
+          <button onclick="startPool('incorrect')" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition">
+            <div><div class="text-[13px] font-semibold">Incorrect questions</div><div class="text-xs text-zinc-500">Retry items previously missed</div></div>
+            <span id="home-inc-cnt" class="text-xs font-medium text-zinc-500 tnum flex items-center gap-1">0 <i data-lucide="chevron-right" class="w-4 h-4"></i></span>
+          </button>
+          <button onclick="startPool('flagged')" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition">
+            <div><div class="text-[13px] font-semibold">Marked questions</div><div class="text-xs text-zinc-500">Review items flagged during tests</div></div>
+            <span id="home-flg-cnt" class="text-xs font-medium text-zinc-500 tnum flex items-center gap-1">0 <i data-lucide="chevron-right" class="w-4 h-4"></i></span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. CREATE TEST (UWORLD STYLE) -->
+      <section id="page-create" class="page hidden space-y-4">
+        <div class="panel divide-y divide-ink-line dark:divide-ink-darkLine">
+          <!-- Mode -->
+          <div class="p-4 lg:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-semibold">Test mode</div>
+              <div class="text-xs text-zinc-500">Choose instant explanations or timed exam conditions</div>
+            </div>
+            <div class="inline-flex bg-zinc-100 dark:bg-zinc-900 rounded-md p-0.5 text-xs font-medium">
+              <button id="cm-tutor" onclick="setMode('tutor')" class="px-4 py-1.5 rounded-[5px] bg-white dark:bg-zinc-800 shadow-sm">Tutor</button>
+              <button id="cm-timed" onclick="setMode('timed')" class="px-4 py-1.5 rounded-[5px] text-zinc-500">Timed</button>
+            </div>
+          </div>
+
+          <!-- Exam & Paper -->
+          <div class="p-4 lg:p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-zinc-500 mb-1.5">Exam</label>
+              <select id="cb-part" onchange="renderCreateSubjects()" class="w-full h-9 px-3 rounded-md bg-white dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700 text-[13px] font-medium outline-none focus:border-emerald-700">
+                <option value="part1">FCPS Part 1</option>
+                <option value="part2">FCPS Part 2</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-zinc-500 mb-1.5">Paper</label>
+              <select id="cb-paper" onchange="renderCreateSubjects()" class="w-full h-9 px-3 rounded-md bg-white dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700 text-[13px] font-medium outline-none focus:border-emerald-700">
+                <option value="paper1">Paper 1</option>
+                <option value="paper2">Paper 2</option>
+                <option value="all">Both Papers</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Question Pool -->
+          <div class="p-4 lg:p-5">
+            <div class="text-xs font-medium text-zinc-500 mb-2">Question mode</div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-medium" id="cb-pools">
+              <button data-pool="all" onclick="setPool('all')" class="py-2 px-3 rounded-md border border-[#0f766e] bg-emerald-50/70 dark:bg-emerald-950/30 text-[#0f766e] dark:text-emerald-400 text-left">All</button>
+              <button data-pool="unused" onclick="setPool('unused')" class="py-2 px-3 rounded-md border border-ink-line dark:border-ink-darkLine text-zinc-600 dark:text-zinc-300 text-left">Unused</button>
+              <button data-pool="incorrect" onclick="setPool('incorrect')" class="py-2 px-3 rounded-md border border-ink-line dark:border-ink-darkLine text-zinc-600 dark:text-zinc-300 text-left">Incorrect</button>
+              <button data-pool="flagged" onclick="setPool('flagged')" class="py-2 px-3 rounded-md border border-ink-line dark:border-ink-darkLine text-zinc-600 dark:text-zinc-300 text-left">Marked</button>
+            </div>
+          </div>
+
+          <!-- Subjects -->
+          <div class="p-4 lg:p-5">
+            <div class="flex items-center justify-between mb-2.5">
+              <span class="text-xs font-medium text-zinc-500">Subjects</span>
+              <button type="button" onclick="toggleAllSubjects()" id="cb-sel-all" class="text-xs font-medium text-[#0f766e] dark:text-emerald-500 hover:underline">Select all</button>
+            </div>
+            <div id="cb-subjects" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- Count & Generate -->
+          <div class="p-4 lg:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <label class="text-xs font-medium text-zinc-500 whitespace-nowrap">No. of questions</label>
+              <input id="cb-count" type="number" min="1" max="100" value="20" class="w-20 h-9 px-2.5 rounded-md bg-white dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700 text-sm font-semibold tnum outline-none focus:border-emerald-700">
+              <span id="cb-avail" class="text-xs text-zinc-500 tnum">0 available</span>
+            </div>
+            <button onclick="generateBlock()" class="px-6 py-2.5 rounded-md bg-[#0f766e] hover:bg-[#0d655e] text-white text-sm font-semibold transition">Start Test</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. PAPERS -->
+      <section id="page-papers" class="page hidden space-y-4">
+        <div class="flex flex-wrap gap-1.5 border-b border-ink-line dark:border-ink-darkLine pb-3" id="papers-tabs">
+          <button onclick="renderPapers('part1','paper1')" class="px-3 py-1.5 rounded-md text-xs font-semibold">Part 1 · Paper 1</button>
+          <button onclick="renderPapers('part1','paper2')" class="px-3 py-1.5 rounded-md text-xs font-semibold">Part 1 · Paper 2</button>
+          <button onclick="renderPapers('part2','paper1')" class="px-3 py-1.5 rounded-md text-xs font-semibold">Part 2 · Written</button>
+          <button onclick="renderPapers('part2','toacs')" class="px-3 py-1.5 rounded-md text-xs font-semibold">Part 2 · TOACS</button>
+        </div>
+        <div class="panel divide-y divide-ink-line dark:divide-ink-darkLine" id="papers-list"></div>
+      </section>
+
+      <!-- 4. PREVIOUS TESTS -->
+      <section id="page-history" class="page hidden">
+        <div class="panel overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-zinc-50 dark:bg-zinc-900/60 border-b border-ink-line dark:border-ink-darkLine text-zinc-500">
+                <tr><th class="px-4 py-2.5 font-medium">Test</th><th class="px-4 py-2.5 font-medium">Mode</th><th class="px-4 py-2.5 font-medium text-right">Score</th><th class="px-4 py-2.5 font-medium text-right">Questions</th><th class="px-4 py-2.5 font-medium text-right">Date</th></tr>
+              </thead>
+              <tbody id="history-rows" class="divide-y divide-ink-line dark:divide-ink-darkLine"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. PERFORMANCE -->
+      <section id="page-stats" class="page hidden space-y-4">
+        <div class="panel grid grid-cols-3 divide-x divide-ink-line dark:divide-ink-darkLine">
+          <div class="p-4"><div class="text-[11px] font-medium text-zinc-500">Score</div><div id="st-acc" class="text-2xl font-semibold tnum mt-1">0%</div><div id="st-ratio" class="text-[11px] text-zinc-500 mt-0.5 tnum">0 / 0</div></div>
+          <div class="p-4"><div class="text-[11px] font-medium text-zinc-500">Incorrect</div><div id="st-wrong" class="text-2xl font-semibold tnum mt-1 text-rose-600 dark:text-rose-400">0</div></div>
+          <div class="p-4"><div class="text-[11px] font-medium text-zinc-500">Marked</div><div id="st-flag" class="text-2xl font-semibold tnum mt-1 text-amber-600 dark:text-amber-400">0</div></div>
+        </div>
+        <div class="panel overflow-hidden">
+          <div class="px-4 py-3 border-b border-ink-line dark:border-ink-darkLine text-xs font-semibold">By Subject</div>
+          <div id="st-breakdown" class="divide-y divide-ink-line dark:divide-ink-darkLine text-xs"></div>
+        </div>
+      </section>
+
+      <!-- 6. BLOCKIFAI -->
+      <section id="page-ai" class="page hidden">
+        <div class="panel flex flex-col h-[calc(100dvh-148px)] lg:h-[calc(100dvh-110px)] overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-ink-line dark:border-ink-darkLine flex items-center justify-between">
+            <div class="flex items-center gap-2"><svg class="w-4 h-4"><use href="#logo-ai"/></svg><span class="text-[13px] font-semibold">BlockifAI</span></div>
+            <button onclick="resetAiChat()" class="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:hover:text-white px-2 py-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800">New chat</button>
+          </div>
+          <div id="ai-msgs" class="flex-1 overflow-y-auto p-4 lg:p-6 space-y-4 no-sb"></div>
+          <form onsubmit="sendAi(event)" class="p-3 border-t border-ink-line dark:border-ink-darkLine flex gap-2">
+            <input id="ai-inp" type="text" placeholder="Ask a clinical question..." class="flex-1 h-10 px-3 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700 focus:border-emerald-700 outline-none text-sm">
+            <button type="submit" class="h-10 px-4 rounded-md bg-[#0f766e] hover:bg-[#0d655e] text-white text-xs font-semibold shrink-0">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- 7. ADMIN (role === 'master' ONLY) -->
+      <section id="page-admin" class="page hidden space-y-4">
+        <div class="panel p-4 flex flex-wrap items-center justify-between gap-2">
+          <div class="text-sm font-semibold">Administration</div>
+          <span id="adm-ai-stat" class="text-[11px] font-medium px-2.5 py-1 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">Checking AI...</span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <form onsubmit="admAddQ(event)" class="panel p-4 space-y-2.5 text-xs">
+            <div class="text-xs font-semibold mb-1">Add question</div>
+            <div class="grid grid-cols-3 gap-2">
+              <select id="adm-part" class="h-9 px-2 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700"><option value="part1">Part 1</option><option value="part2">Part 2</option></select>
+              <select id="adm-paper" class="h-9 px-2 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700"><option value="paper1">Paper 1</option><option value="paper2">Paper 2</option><option value="toacs">TOACS</option></select>
+              <input id="adm-spec" required placeholder="Subject" class="h-9 px-2.5 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700">
+            </div>
+            <textarea id="adm-stmt" required rows="3" placeholder="Question stem" class="w-full p-2.5 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700"></textarea>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="adm-a" required placeholder="Option A" class="h-9 px-2.5 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700">
+              <input id="adm-b" required placeholder="Option B" class="h-9 px-2.5 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700">
+              <input id="adm-c" placeholder="Option C" class="h-9 px-2.5 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700">
+              <input id="adm-d" placeholder="Option D" class="h-9 px-2.5 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="adm-e" placeholder="Option E (optional)" class="h-9 px-2.5 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700">
+              <select id="adm-ans" class="h-9 px-2 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700"><option value="0">Answer: A</option><option value="1">Answer: B</option><option value="2">Answer: C</option><option value="3">Answer: D</option><option value="4">Answer: E</option></select>
+            </div>
+            <input id="adm-obj" placeholder="Educational objective" class="w-full h-9 px-2.5 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700">
+            <textarea id="adm-exp" rows="2" placeholder="Explanation" class="w-full p-2.5 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700"></textarea>
+            <button type="submit" class="w-full h-9 rounded-md bg-[#0f766e] text-white font-semibold">Save</button>
+          </form>
+
+          <div class="space-y-4">
+            <div class="panel p-4 space-y-2 text-xs">
+              <div class="text-xs font-semibold">Import JSON</div>
+              <textarea id="adm-json" rows="4" placeholder='[{"part":"part2","paper":"paper1","subject":"Medicine","statement":"...","options":["..."],"correctOptionIndex":0,"explanation":"..."}]' class="w-full p-2.5 rounded-md font-mono text-[11px] bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700"></textarea>
+              <button onclick="admImport()" class="w-full h-9 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold">Import</button>
+            </div>
+            <div class="panel p-4 space-y-2 text-xs">
+              <div class="flex justify-between items-center"><span class="font-semibold">Users</span><button onclick="admUsers()" class="text-[#0f766e] dark:text-emerald-500 font-medium">Load</button></div>
+              <div id="adm-users" class="max-h-48 overflow-y-auto divide-y divide-ink-line dark:divide-ink-darkLine text-[11.5px]"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel p-4 text-xs">
+          <div class="flex justify-between items-center mb-2"><span class="font-semibold">Saved cloud items</span><span id="adm-qcnt" class="text-zinc-500 tnum">0</span></div>
+          <div id="adm-qlist" class="max-h-64 overflow-y-auto divide-y divide-ink-line dark:divide-ink-darkLine"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 h-15 bg-white/95 dark:bg-[#111419]/95 backdrop-blur border-t border-ink-line dark:border-ink-darkLine flex items-center justify-around py-1.5 pb-[calc(env(safe-area-inset-bottom,0px)+6px)] text-[10px] font-medium">
+    <button data-nav="home" onclick="goPage('home')" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded"><i data-lucide="layout-grid" class="w-4.5 h-4.5"></i>Overview</button>
+    <button data-nav="create" onclick="goPage('create')" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded"><i data-lucide="plus-square" class="w-4.5 h-4.5"></i>Create</button>
+    <button data-nav="papers" onclick="goPage('papers')" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded"><i data-lucide="book-open" class="w-4.5 h-4.5"></i>Papers</button>
+    <button data-nav="ai" onclick="goPage('ai')" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded"><svg class="w-4.5 h-4.5"><use href="#logo-ai"/></svg>AI</button>
+    <button data-nav="stats" onclick="goPage('stats')" class="nav-btn flex flex-col items-center gap-0.5 px-2.5 py-1 rounded"><i data-lucide="bar-chart-2" class="w-4.5 h-4.5"></i>Stats</button>
+  </nav>
+</div>
+
+<!-- ==================== EXAM INTERFACE (UWORLD / AMBOSS STYLE) ==================== -->
+<div id="view-exam" class="hidden fixed inset-0 z-50 h-[100dvh] bg-white dark:bg-[#0c0e11] flex flex-col">
+  <div class="h-12 shrink-0 bg-[#0f382c] text-white px-3 lg:px-4 flex items-center justify-between gap-2 text-xs">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button onclick="suspendExam()" class="p-1.5 rounded hover:bg-white/10" title="Suspend"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="ex-num" class="font-semibold tnum whitespace-nowrap">Item 1 of 20</span>
+        <span id="ex-meta" class="hidden sm:inline text-emerald-100/70 truncate border-l border-white/20 pl-2">Paper 1</span>
+      </div>
+    </div>
+    <div class="flex items-center gap-1 shrink-0">
+      <span id="ex-timer" class="hidden px-2 py-0.5 rounded bg-black/25 font-mono font-semibold tnum mr-1">20:00</span>
+      <button onclick="cycleFont()" class="px-2 py-1 rounded hover:bg-white/10 font-semibold text-[11px]" title="Text size">Aa</button>
+      <button onclick="toggleMark()" id="ex-mark-btn" class="p-1.5 rounded hover:bg-white/10" title="Mark (F)"><i data-lucide="flag" class="w-4 h-4"></i></button>
+      <button onclick="openLabs()" class="p-1.5 rounded hover:bg-white/10" title="Lab Values"><i data-lucide="flask-conical" class="w-4 h-4"></i></button>
+      <button onclick="openExAi()" class="px-2.5 py-1 rounded bg-white/15 hover:bg-white/25 font-medium flex items-center gap-1 ml-0.5"><svg class="w-3.5 h-3.5"><use href="#logo-ai"/></svg><span class="hidden sm:inline">Tutor</span></button>
+    </div>
+  </div>
+
+  <div class="flex-1 flex min-h-0 overflow-hidden">
+    <!-- Left Number Rail -->
+    <aside id="ex-rail" class="hidden md:flex w-13 shrink-0 bg-[#f6f7f9] dark:bg-[#111419] border-r border-ink-line dark:border-ink-darkLine flex-col items-center py-2.5 gap-1 overflow-y-auto no-sb"></aside>
+
+    <!-- Reading Pane -->
+    <div id="ex-scroll" class="flex-1 overflow-y-auto px-4 py-5 lg:px-10 lg:py-8">
+      <div class="max-w-[740px] mx-auto space-y-5">
+        <div class="flex items-center justify-between text-[11px] font-medium text-zinc-500">
+          <span id="ex-sub">Subject</span>
+          <span id="ex-qid" class="font-mono tnum"></span>
+        </div>
+
+        <div id="ex-stem" class="ex-scale-md text-zinc-900 dark:text-zinc-100 font-normal"></div>
+
+        <div id="ex-opts" class="space-y-2"></div>
+
+        <div id="ex-exp" class="hidden pt-4 border-t border-ink-line dark:border-ink-darkLine space-y-4"></div>
+      </div>
+    </div>
+
+    <!-- Side BlockifAI Panel -->
+    <div id="ex-ai" class="hidden w-full sm:w-[380px] shrink-0 bg-white dark:bg-[#111419] border-l border-ink-line dark:border-ink-darkLine flex flex-col max-sm:fixed max-sm:inset-0 max-sm:z-50">
+      <div class="h-11 px-4 border-b border-ink-line dark:border-ink-darkLine flex items-center justify-between text-xs font-semibold">
+        <span class="flex items-center gap-1.5"><svg class="w-3.5 h-3.5"><use href="#logo-ai"/></svg>BlockifAI</span>
+        <button onclick="document.getElementById('ex-ai').classList.add('hidden')" class="p-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="ex-ai-body" class="flex-1 overflow-y-auto p-4 text-[13px] prose-q"></div>
+      <form onsubmit="askExAi(event)" class="p-3 border-t border-ink-line dark:border-ink-darkLine flex gap-2">
+        <input id="ex-ai-inp" placeholder="Ask about this item..." class="flex-1 h-9 px-3 rounded-md bg-zinc-50 dark:bg-[#0c0e11] border border-zinc-300 dark:border-zinc-700 text-xs outline-none">
+        <button class="px-3 h-9 rounded-md bg-[#0f766e] text-white text-xs font-semibold">Ask</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Footer Toolbar -->
+  <div class="h-13 shrink-0 bg-[#f6f7f9] dark:bg-[#111419] border-t border-ink-line dark:border-ink-darkLine px-3 lg:px-5 py-2 pb-[calc(env(safe-area-inset-bottom,0px)+8px)] flex items-center justify-between gap-2 text-xs">
+    <div class="flex items-center gap-1.5">
+      <button onclick="exPrev()" id="ex-prev" class="px-3 py-1.5 rounded-md border border-ink-line dark:border-ink-darkLine bg-white dark:bg-[#13161b] font-medium disabled:opacity-35">Previous</button>
+      <button onclick="openQGrid()" class="md:hidden p-1.5 rounded-md border border-ink-line dark:border-ink-darkLine bg-white dark:bg-[#13161b]"><i data-lucide="grid-2x2" class="w-4 h-4"></i></button>
+    </div>
+    <button onclick="endBlock()" class="px-3 py-1.5 rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 font-medium">End Block</button>
+    <div class="flex items-center gap-1.5">
+      <button onclick="exSubmit()" id="ex-sub-btn" class="px-4 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-semibold">Submit</button>
+      <button onclick="exNext()" id="ex-next" class="px-4 py-1.5 rounded-md bg-[#0f766e] text-white font-semibold">Next</button>
+    </div>
+  </div>
+</div>
+
+<!-- Results Modal -->
+<div id="modal-res" class="hidden fixed inset-0 z-[70] bg-black/50 flex items-center justify-center p-4">
+  <div class="panel max-w-sm w-full p-6 space-y-4">
+    <div class="text-xs font-medium text-zinc-500 uppercase tracking-wider">Test Result</div>
+    <div class="flex items-baseline gap-2">
+      <span id="res-pct" class="text-4xl font-semibold tnum text-[#0f766e] dark:text-emerald-500">0%</span>
+      <span id="res-sub" class="text-xs text-zinc-500 tnum"></span>
+    </div>
+    <div class="flex gap-2 pt-2">
+      <button onclick="closeRes(true)" class="flex-1 py-2 rounded-md border border-ink-line dark:border-ink-darkLine text-xs font-semibold">Review</button>
+      <button onclick="closeRes(false)" class="flex-1 py-2 rounded-md bg-[#0f766e] text-white text-xs font-semibold">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lab Values Modal -->
+<div id="modal-labs" class="hidden fixed inset-0 z-[80] bg-black/50 flex items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="panel max-w-lg w-full max-h-[80vh] flex flex-col overflow-hidden">
+    <div class="px-4 py-3 border-b border-ink-line dark:border-ink-darkLine flex justify-between items-center text-xs font-semibold">
+      <span>Laboratory Values</span>
+      <button onclick="document.getElementById('modal-labs').classList.add('hidden')"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div id="labs-body" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
+  </div>
+</div>
+
+<!-- Mobile Question Grid -->
+<div id="modal-qgrid" class="hidden fixed inset-0 z-[80] bg-black/50 flex items-end sm:items-center justify-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="panel max-w-sm w-full p-4 space-y-3">
+    <div class="flex justify-between items-center text-xs font-semibold"><span>Items</span><button onclick="document.getElementById('modal-qgrid').classList.add('hidden')"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+    <div id="qgrid-body" class="grid grid-cols-6 gap-1.5 max-h-60 overflow-y-auto"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ===== 1. FIREBASE ===== */
+  firebase.initializeApp({
+    apiKey: "AIzaSyC5NkowybsLrQnTyuFrm2VTTHE2R2yNddA",
+    authDomain: "modqbank.firebaseapp.com",
+    projectId: "modqbank",
+    storageBucket: "modqbank.firebasestorage.app",
+    messagingSenderId: "44011667684",
+    appId: "1:44011667684:web:89421cc40c8bb37e806cf1"
+  });
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  const CDN_BASE = 'https://cdn.jsdelivr.net/gh/pulstyle02-maker/Checkout-page@main/';
+  const RAW_BASE = 'https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/';
+  const IDB_NAME = 'BlockifyFCPSCache';
+  const IDB_STORE = 'banks';
+
+  /* ===== 2. UTILITIES ===== */
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const store = {
+    get(k, d=null){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+    set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+  const hashStr = s => {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(36);
+  };
+  function toast(msg, err=false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `fixed top-4 left-1/2 -translate-x-1/2 z-[120] px-4 py-2 rounded-md text-xs font-medium shadow-lg ${err ? 'bg-rose-700 text-white' : 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'}`;
+    t.classList.remove('hidden');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.add('hidden'), 2400);
+  }
+  const setLoader = (on, txt='Loading') => {
+    document.getElementById('loader-text').textContent = txt;
+    document.getElementById('loader').classList.toggle('hidden', !on);
+  };
+
+  /* ===== 3. INDEXEDDB CACHE ===== */
+  function openIdb() {
+    return new Promise((res, rej) => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = e => { if (!e.target.result.objectStoreNames.contains(IDB_STORE)) e.target.result.createObjectStore(IDB_STORE); };
+      req.onsuccess = e => res(e.target.result);
+      req.onerror = e => rej(e.target.error);
+    });
+  }
+  async function idbGet(key) {
+    try {
+      const d = await openIdb();
+      return await new Promise(res => {
+        const req = d.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => res(req.result || null);
+        req.onerror = () => res(null);
+      });
+    } catch { return null; }
+  }
+  async function idbSet(key, data) {
+    try {
+      const d = await openIdb();
+      d.transaction(IDB_STORE, 'readwrite').objectStore(IDB_STORE).put({ data, ts: Date.now() }, key);
+    } catch {}
+  }
+
+  /* ===== 4. NORMALIZER FOR f1a..f1z / f2a..f2z ===== */
+  function cleanOpt(t) { return String(t ?? '').replace(/^[A-Fa-f][.)]\s+/, '').trim(); }
+  function normalizeItem(raw, part, paper, idxFallback=0) {
+    if (!raw || typeof raw !== 'object') return null;
+    const stem = String(raw.statement || raw.question || raw.stem || '').trim();
+    if (!stem) return null;
+
+    let options = [], optExps = [], correctIdx = 0;
+
+    if (Array.isArray(raw.options)) {
+      options = raw.options.map(cleanOpt).filter(Boolean);
+      const rawE = Array.isArray(raw.optionExplanations) ? raw.optionExplanations : (Array.isArray(raw.explanations) ? raw.explanations : []);
+      optExps = options.map((_, i) => String(rawE[i] || '').trim());
+      if (typeof raw.correctOptionIndex === 'number' && raw.correctOptionIndex >= 0 && raw.correctOptionIndex < options.length) {
+        correctIdx = raw.correctOptionIndex;
+      } else if (typeof raw.correctOptionIndex === 'string' && /^\d+$/.test(raw.correctOptionIndex.trim())) {
+        correctIdx = Math.min(options.length - 1, parseInt(raw.correctOptionIndex.trim(), 10));
+      } else {
+        const ans = String(raw.correctAnswer || raw.correctOption || raw.answer || '').trim();
+        if (/^[A-Ea-e]$/.test(ans)) correctIdx = Math.min(options.length - 1, ans.toUpperCase().charCodeAt(0) - 65);
+        else if (ans) {
+          const hit = options.findIndex(o => o.toLowerCase() === cleanOpt(ans).toLowerCase());
+          if (hit !== -1) correctIdx = hit;
+        }
+      }
+    } else if (raw.options && typeof raw.options === 'object') {
+      const keys = ['a','b','c','d','e','f'].filter(k => raw.options[k] !== undefined && raw.options[k] !== null && String(raw.options[k]).trim() !== '');
+      options = keys.map(k => cleanOpt(raw.options[k]));
+      optExps = keys.map(k => String(raw.explanations?.[k] || raw.optionExplanations?.[k] || '').trim());
+      const ans = String(raw.correctAnswer || raw.correctOption || '').trim().toLowerCase();
+      const kIdx = keys.indexOf(ans);
+      if (kIdx !== -1) correctIdx = kIdx;
+      else if (typeof raw.correctOptionIndex === 'number') correctIdx = Math.min(options.length - 1, Math.max(0, raw.correctOptionIndex));
+    }
+
+    if (options.length < 2) return null;
+
+    const subject = String(raw.subject || raw.specialty || raw.discipline || raw.category || raw.system || (paper === 'paper2' ? 'Paper 2' : 'Paper 1')).trim();
+    const id = raw.id ? String(raw.id).trim() : `${part}_${paper}_${hashStr(stem)}_${idxFallback}`;
+
+    let citation = String(raw.citation || raw.source || '').trim();
+    if (!citation && (raw.bookReference || raw.bookPage)) {
+      citation = [raw.bookReference, raw.bookPage ? `p. ${raw.bookPage}` : ''].filter(Boolean).join(', ');
+    }
+
+    return {
+      id,
+      part: raw.part === 'part2' ? 'part2' : part,
+      paper: ['paper1','paper2','toacs'].includes(raw.paper) ? raw.paper : paper,
+      subject,
+      tag: String(raw.tag || raw.topic || raw.loCode || raw.objective || '').trim(),
+      statement: stem,
+      options,
+      optionExplanations: optExps,
+      correctOptionIndex: correctIdx,
+      explanation: String(raw.explanation || raw.microReview || raw.summary || '').trim(),
+      objective: String(raw.objective || raw.educationalObjective || raw.coreConcept || '').trim(),
+      citation,
+      keyPoints: Array.isArray(raw.keyPoints) ? raw.keyPoints : []
+    };
+  }
+
+  function unwrapJson(json) {
+    if (Array.isArray(json)) return json;
+    if (!json || typeof json !== 'object') return [];
+    return json.questions || json.mcqs || json.results || json.items || json.data || [];
+  }
+
+  /* ===== 5. STREAM f1a..f1z & f2a..f2z ===== */
+  async function fetchLetterFile(prefix, ch, bypass=false) {
+    const fname = `${prefix}${ch}.json`;
+    const qs = bypass ? `?t=${Date.now()}` : '';
+    const urls = [CDN_BASE + fname + qs, RAW_BASE + fname + qs];
+    let saw404 = true;
+    for (const u of urls) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 14000);
+      try {
+        const res = await fetch(u, { cache: bypass ? 'no-store' : 'default', signal: ctrl.signal });
+        clearTimeout(timer);
+        if (res.status === 404) continue;
+        saw404 = false;
+        if (!res.ok) continue;
+        const txt = await res.text();
+        return { ok: true, items: unwrapJson(JSON.parse(txt)) };
+      } catch {
+        clearTimeout(timer);
+        saw404 = false;
+      }
+    }
+    return { ok: false, notFound: saw404, items: [] };
+  }
+
+  async function fetchPaperBank(prefix, paper, bypass=false, onProgress=null) {
+    const letters = Array.from({length: 26}, (_, i) => String.fromCharCode(97 + i));
+    const map = new Map();
+    let done = 0;
+    const WAVE = 5;
+    for (let i = 0; i < letters.length; i += WAVE) {
+      const wave = letters.slice(i, i + WAVE);
+      const results = await Promise.all(wave.map(ch => fetchLetterFile(prefix, ch, bypass).then(r => {
+        done++;
+        if (onProgress) onProgress(done, letters.length);
+        return r;
+      })));
+      let anyHit = false, all404 = true;
+      for (const r of results) {
+        if (r.ok) {
+          anyHit = true; all404 = false;
+          r.items.forEach((raw, idx) => {
+            const norm = normalizeItem(raw, 'part1', paper, idx);
+            if (norm && !map.has(norm.id)) map.set(norm.id, norm);
+          });
+        } else if (!r.notFound) {
+          all404 = false;
+        }
+      }
+      if (!anyHit && all404) break;
+    }
+    return Array.from(map.values());
+  }
+
+  /* ===== 6. STATE ===== */
+  const _rawState = {
+    user: null, isGuest: false, userData: null,
+    track: store.get('fcps_track', 'part1'),
+    mode: 'tutor', pool: 'all', selectedSubjects: new Set(),
+    p1: [], p2: [], p2Cloud: [],
+    stats: {}, history: [],
+    aiKey: null, aiMsgs: [],
+    exam: null, fontScale: 1, authMode: 'login'
+  };
+  const state = new Proxy(_rawState, {
+    set(t, k, v) {
+      if (k === 'userData' && v && typeof v === 'object' && !t.isGuest) {
+        const locks = {};
+        if ('role' in v) locks.role = { value: v.role, writable: false, configurable: false };
+        if ('purchasedBlocks' in v) locks.purchasedBlocks = { value: Object.freeze([...(v.purchasedBlocks || [])]), writable: false, configurable: false };
+        if ('fcpsAccess' in v) locks.fcpsAccess = { value: v.fcpsAccess, writable: false, configurable: false };
+        Object.defineProperties(v, locks);
+      }
+      t[k] = v; return true;
+    }
+  });
+  const isAdmin = () => !state.isGuest && state.userData?.role === 'master';
+  const allBank = () => [...state.p1, ...state.p2, ...state.p2Cloud];
+  const paperBank = (part, paper) => {
+    const src = allBank().filter(q => q.part === part);
+    if (!paper || paper === 'all') return src;
+    if (part === 'part2' && paper === 'paper1') return src.filter(q => q.paper !== 'toacs');
+    return src.filter(q => q.paper === paper);
+  };
+
+  /* ===== 7. SYNC BANKS ===== */
+  let _syncing = false;
+  window.syncPaperFiles = async (force=false) => {
+    if (_syncing) return;
+    _syncing = true;
+    const bar = document.getElementById('bank-progress');
+    const txt = document.getElementById('bank-progress-text');
+    const pct = document.getElementById('bank-progress-pct');
+    const lbl = document.getElementById('sync-label');
+    if (lbl) lbl.textContent = 'Syncing';
+
+    // 1. Instant cache hydration
+    if (!force) {
+      const [c1, c2] = await Promise.all([idbGet('fcps_p1'), idbGet('fcps_p2')]);
+      if (c1?.data?.length) state.p1 = c1.data;
+      if (c2?.data?.length) state.p2 = c2.data;
+      if (state.p1.length || state.p2.length) { refreshDataViews(); }
+      const fresh1 = c1?.ts && (Date.now() - c1.ts < 6 * 3600e3);
+      const fresh2 = c2?.ts && (Date.now() - c2.ts < 6 * 3600e3);
+      if (fresh1 && fresh2) { _syncing = false; if (lbl) lbl.textContent = 'Sync'; loadPart2Cloud(); return; }
+    }
+
+    if (navigator.onLine) {
+      bar.classList.remove('hidden');
+      let p1d = 0, p2d = 0;
+      const upd = () => {
+        const p = Math.min(100, Math.round(((p1d + p2d) / 52) * 100));
+        pct.textContent = `${p}%`;
+        txt.textContent = `Fetching Paper 1 & Paper 2 (${state.p1.length + state.p2.length} loaded)`;
+      };
+      const [b1, b2] = await Promise.all([
+        fetchPaperBank('f1', 'paper1', force, d => { p1d = d; upd(); }),
+        fetchPaperBank('f2', 'paper2', force, d => { p2d = d; upd(); })
+      ]);
+      if (b1.length) { state.p1 = b1; idbSet('fcps_p1', b1); }
+      if (b2.length) { state.p2 = b2; idbSet('fcps_p2', b2); }
+      bar.classList.add('hidden');
+      if (force) toast(`Synced ${b1.length + b2.length} questions`);
+    }
+    await loadPart2Cloud();
+    refreshDataViews();
+    if (lbl) lbl.textContent = 'Sync';
+    _syncing = false;
+  };
+
+  async function loadPart2Cloud() {
+    try {
+      const snap = await db.collection('fcps_questions').limit(600).get();
+      const list = [];
+      snap.forEach(d => {
+        const n = normalizeItem({ id: d.id, ...d.data() }, d.data().part || 'part2', d.data().paper || 'paper1');
+        if (n) { n._cloud = true; list.push(n); }
+      });
+      state.p2Cloud = list;
+      if (isAdmin()) renderAdminList();
+    } catch {}
+  }
+
+  function refreshDataViews() {
+    renderHome();
+    if (!document.getElementById('page-create').classList.contains('hidden')) renderCreateSubjects();
+    if (!document.getElementById('page-papers').classList.contains('hidden')) renderPapers(activePapersTab[0], activePapersTab[1]);
+    if (!document.getElementById('page-stats').classList.contains('hidden')) renderStats();
+  }
+
+  /* ===== 8. AUTH ===== */
+  window.toggleAuthMode = () => {
+    state.authMode = state.authMode === 'login' ? 'signup' : 'login';
+    const isUp = state.authMode === 'signup';
+    document.getElementById('auth-heading').textContent = isUp ? 'Create account' : 'Sign in';
+    document.getElementById('auth-btn').textContent = isUp ? 'Create account' : 'Sign in';
+    document.getElementById('auth-toggle-btn').textContent = isUp ? 'Already have an account? Sign in' : 'Need an account? Create one';
+    document.getElementById('auth-name-wrap').classList.toggle('hidden', !isUp);
+    document.getElementById('auth-err').classList.add('hidden');
+    document.getElementById('auth-ok').classList.add('hidden');
+  };
+
+  window.handleAuth = async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('auth-err'), ok = document.getElementById('auth-ok');
+    err.classList.add('hidden'); ok.classList.add('hidden');
+    let email = document.getElementById('auth-email').value.trim();
+    const pass = document.getElementById('auth-pass').value;
+    if (!email.includes('@')) email += '@mod.admin';
+    setLoader(true, state.authMode === 'signup' ? 'Creating account' : 'Signing in');
+    try {
+      if (state.authMode === 'signup') {
+        const name = document.getElementById('auth-name').value.trim() || 'Doctor';
+        const cred = await auth.createUserWithEmailAndPassword(email, pass);
+        await db.collection('users').doc(cred.user.uid).set({
+          fullName: name, email: cred.user.email, role: 'student', purchasedBlocks: [], createdAt: Date.now()
+        }, { merge: true });
+      } else {
+        await auth.signInWithEmailAndPassword(email, pass);
+      }
+    } catch (ex) {
+      setLoader(false);
+      err.textContent = ex.code === 'auth/email-already-in-use' ? 'Email is already registered.'
+        : ex.code === 'auth/weak-password' ? 'Use at least 6 characters.' : 'Incorrect email or password.';
+      err.classList.remove('hidden');
+    }
+  };
+
+  window.handleReset = async () => {
+    const email = document.getElementById('auth-email').value.trim();
+    const err = document.getElementById('auth-err'), ok = document.getElementById('auth-ok');
+    err.classList.add('hidden'); ok.classList.add('hidden');
+    if (!email || !email.includes('@')) { err.textContent = 'Enter your email address first.'; err.classList.remove('hidden'); return; }
+    try { await auth.sendPasswordResetEmail(email); } catch {}
+    ok.textContent = 'If an account matches that email, a reset link has been sent.';
+    ok.classList.remove('hidden');
+  };
+
+  window.enterGuest = () => {
+    state.isGuest = true;
+    state.user = { uid: 'guest' };
+    state.userData = { fullName: 'Guest', role: 'guest', purchasedBlocks: [] };
+    state.stats = store.get('fcps_guest_stats', {});
+    state.history = store.get('fcps_guest_history', []);
+    bootApp();
+  };
+
+  window.signOut = async () => {
+    if (state.exam?.timerId) clearInterval(state.exam.timerId);
+    setLoader(true, 'Signing out');
+    try { if (!state.isGuest) await auth.signOut(); } catch {}
+    state.user = null; state.isGuest = false; state.userData = null; state.aiKey = null; state.exam = null;
+    document.getElementById('view-exam').classList.add('hidden');
+    document.getElementById('view-app').classList.add('hidden');
+    document.getElementById('view-auth').classList.remove('hidden');
+    setLoader(false);
+  };
+
+  auth.onAuthStateChanged(async user => {
+    if (!user) {
+      if (!state.isGuest) {
+        document.getElementById('view-app').classList.add('hidden');
+        document.getElementById('view-auth').classList.remove('hidden');
+        setLoader(false);
+      }
+      return;
+    }
+    state.isGuest = false; state.user = user;
+    try {
+      const snap = await db.collection('users').doc(user.uid).get();
+      if (snap.exists) {
+        const d = snap.data();
+        state.userData = d;
+        state.stats = d.fcpsStats || store.get(`fcps_stats_${user.uid}`, {});
+        state.history = Array.isArray(d.fcpsHistory) ? d.fcpsHistory : store.get(`fcps_history_${user.uid}`, []);
+      } else {
+        state.userData = { fullName: user.displayName || (user.email || 'Doctor').split('@')[0], role: 'student', purchasedBlocks: [] };
+        state.stats = store.get(`fcps_stats_${user.uid}`, {});
+        state.history = store.get(`fcps_history_${user.uid}`, []);
+      }
+    } catch {
+      state.userData = { fullName: (user.email || 'Doctor').split('@')[0], role: 'student', purchasedBlocks: [] };
+      state.stats = store.get(`fcps_stats_${user.uid}`, {});
+      state.history = store.get(`fcps_history_${user.uid}`, []);
+    }
+    bootApp();
+  });
+
+  function persist() {
+    const uid = state.user?.uid || 'guest';
+    if (state.isGuest) {
+      store.set('fcps_guest_stats', state.stats);
+      store.set('fcps_guest_history', state.history.slice(0, 40));
+      return;
+    }
+    store.set(`fcps_stats_${uid}`, state.stats);
+    store.set(`fcps_history_${uid}`, state.history.slice(0, 40));
+    clearTimeout(persist._t);
+    persist._t = setTimeout(() => {
+      db.collection('users').doc(uid).set({
+        fcpsStats: state.stats,
+        fcpsHistory: state.history.slice(0, 40),
+        fcpsUpdatedAt: Date.now()
+      }, { merge: true }).catch(() => {});
+    }, 900);
+  }
+
+  function bootApp() {
+    document.getElementById('view-auth').classList.add('hidden');
+    document.getElementById('view-app').classList.remove('hidden');
+    const name = state.userData?.fullName || 'Doctor';
+    document.getElementById('side-user').textContent = name;
+    document.getElementById('home-greeting').textContent = `Welcome, ${name.split(' ')[0]}`;
+    document.getElementById('home-date').textContent = new Date().toLocaleDateString('en-US', { weekday:'long', month:'short', day:'numeric' });
+    const admin = isAdmin();
+    document.getElementById('side-role').textContent = admin ? 'Admin' : (state.isGuest ? 'Guest' : 'Candidate');
+    document.getElementById('admin-nav-wrap').classList.toggle('hidden', !admin);
+    document.getElementById('admin-top-btn').classList.toggle('hidden', !admin);
+    setTrack(state.track);
+    renderLabs();
+    resetAiChat();
+    goPage('home');
+    setLoader(false);
+    syncPaperFiles(false);
+    if (admin) checkAdmAi();
+  }
+
+  /* ===== 9. THEME & NAV ===== */
+  if (store.get('fcps_theme', 'light') === 'dark') {
+    document.documentElement.classList.remove('light'); document.documentElement.classList.add('dark');
+  }
+  window.toggleTheme = () => {
+    const h = document.documentElement;
+    const next = h.classList.contains('dark') ? 'light' : 'dark';
+    h.classList.remove('light','dark'); h.classList.add(next);
+    store.set('fcps_theme', next);
+  };
+
+  const TITLES = { home:'Overview', create:'Create Test', papers:'Papers', history:'Previous Tests', stats:'Performance', ai:'BlockifAI', admin:'Admin' };
+  let activePapersTab = ['part1', 'paper1'];
+
+  window.goPage = (id) => {
+    if (id === 'admin' && !isAdmin()) return;
+    document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+    document.getElementById(`page-${id}`).classList.remove('hidden');
+    document.getElementById('top-title').textContent = TITLES[id] || 'Blockify FCPS';
+    document.querySelectorAll('.nav-btn').forEach(b => {
+      const on = b.dataset.nav === id;
+      b.classList.toggle('bg-zinc-100', on);
+      b.classList.toggle('dark:bg-zinc-800/80', on);
+      b.classList.toggle('text-[#0f766e]', on && id !== 'admin');
+      b.classList.toggle('dark:text-emerald-400', on && id !== 'admin');
+    });
+    if (id === 'home') renderHome();
+    if (id === 'create') { document.getElementById('cb-part').value = state.track; renderCreateSubjects(); }
+    if (id === 'papers') renderPapers(state.track, state.track === 'part1' ? 'paper1' : 'paper1');
+    if (id === 'history') renderHistory();
+    if (id === 'stats') renderStats();
+    if (id === 'admin') renderAdminList();
+    lucide.createIcons();
+  };
+
+  window.setTrack = (tr) => {
+    state.track = tr === 'part2' ? 'part2' : 'part1';
+    store.set('fcps_track', state.track);
+    document.querySelectorAll('[data-track]').forEach(b => {
+      const on = b.dataset.track === state.track;
+      b.classList.toggle('bg-white', on);
+      b.classList.toggle('dark:bg-zinc-800', on);
+      b.classList.toggle('shadow-sm', on);
+      b.classList.toggle('text-zinc-500', !on);
+    });
+    if (!document.getElementById('page-home').classList.contains('hidden')) renderHome();
+    if (!document.getElementById('page-create').classList.contains('hidden')) {
+      document.getElementById('cb-part').value = state.track; renderCreateSubjects();
+    }
+  };
+
+  /* ===== 10. OVERVIEW ===== */
+  function summaryStats() {
+    const vals = Object.values(state.stats || {});
+    const used = vals.filter(v => v.chosen !== undefined && v.chosen !== null);
+    const correct = used.filter(v => v.correct).length;
+    const flagged = vals.filter(v => v.flagged).length;
+    const total = allBank().length;
+    return {
+      used: used.length, correct, wrong: used.length - correct, flagged,
+      rem: Math.max(0, total - used.length), total,
+      acc: used.length ? Math.round((correct / used.length) * 100) : 0
+    };
+  }
+
+  function renderHome() {
+    const s = summaryStats();
+    document.getElementById('kpi-acc').textContent = `${s.acc}%`;
+    document.getElementById('kpi-used').textContent = s.used;
+    document.getElementById('kpi-rem').textContent = s.rem;
+    document.getElementById('kpi-flag').textContent = s.flagged;
+    document.getElementById('home-inc-cnt').innerHTML = `${s.wrong} <i data-lucide="chevron-right" class="w-4 h-4"></i>`;
+    document.getElementById('home-flg-cnt').innerHTML = `${s.flagged} <i data-lucide="chevron-right" class="w-4 h-4"></i>`;
+
+    const saved = store.get('fcps_saved', null);
+    document.getElementById('resume-bar').classList.toggle('hidden', !saved);
+    if (saved) document.getElementById('resume-meta').textContent = `${saved.title} · Item ${saved.idx + 1} of ${saved.qIds.length}`;
+
+    const isP1 = state.track === 'part1';
+    const trackTotal = paperBank(state.track, 'all').length;
+    document.getElementById('home-papers-title').textContent = isP1 ? 'FCPS Part 1' : 'FCPS Part 2';
+    document.getElementById('home-total-bank').textContent = `${trackTotal} questions`;
+
+    const p1c = paperBank('part1', 'paper1').length;
+    const p2c = paperBank('part1', 'paper2').length;
+    const p2w = paperBank('part2', 'paper1').length;
+    const p2t = paperBank('part2', 'toacs').length;
+
+    const cards = isP1 ? [
+      { k:'PAPER 1', t:'Paper 1', d:'Basic sciences', n:p1c, fn:() => quickStart('part1','paper1','Paper 1') },
+      { k:'PAPER 2', t:'Paper 2', d:'Applied clinical sciences', n:p2c, fn:() => quickStart('part1','paper2','Paper 2') },
+      { k:'MIXED', t:'Combined Block', d:'Paper 1 & Paper 2 timed', n:p1c + p2c, fn:() => quickStart('part1','all','Part 1 Combined','timed') }
+    ] : [
+      { k:'WRITTEN', t:'Written Papers', d:'Extended clinical cases', n:p2w, fn:() => quickStart('part2','paper1','Part 2 Written') },
+      { k:'TOACS', t:'TOACS Stations', d:'Structured station checklists', n:p2t, fn:() => quickStart('part2','toacs','TOACS') },
+      { k:'TUTOR', t:'BlockifAI', d:'Case & viva discussion', n:'', fn:() => goPage('ai') }
+    ];
+
+    window._homeActs = cards.map(c => c.fn);
+    document.getElementById('home-cards').innerHTML = cards.map((c, i) => `
+      <button onclick="window._homeActs[${i}]()" class="panel p-4 text-left hover:border-[#0f766e] dark:hover:border-emerald-600 transition flex flex-col justify-between gap-3">
+        <div>
+          <div class="flex items-center justify-between text-[10.5px] font-medium text-zinc-500">
+            <span>${esc(c.k)}</span>
+            ${c.n !== '' ? `<span class="tnum">${esc(c.n)} Qs</span>` : ''}
+          </div>
+          <div class="text-[15px] font-semibold mt-1.5">${esc(c.t)}</div>
+          <div class="text-xs text-zinc-500 mt-0.5">${esc(c.d)}</div>
+        </div>
+        <div class="text-xs font-medium text-[#0f766e] dark:text-emerald-500 flex items-center gap-1">Open <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i></div>
+      </button>`).join('');
+    lucide.createIcons();
+  }
+
+  /* ===== 11. CREATE TEST ===== */
+  window.setMode = (m) => {
+    state.mode = m;
+    document.getElementById('cm-tutor').className = m === 'tutor' ? 'px-4 py-1.5 rounded-[5px] bg-white dark:bg-zinc-800 shadow-sm' : 'px-4 py-1.5 rounded-[5px] text-zinc-500';
+    document.getElementById('cm-timed').className = m === 'timed' ? 'px-4 py-1.5 rounded-[5px] bg-white dark:bg-zinc-800 shadow-sm' : 'px-4 py-1.5 rounded-[5px] text-zinc-500';
+  };
+  window.setPool = (p) => {
+    state.pool = p;
+    document.querySelectorAll('#cb-pools button').forEach(b => {
+      const on = b.dataset.pool === p;
+      b.className = on
+        ? 'py-2 px-3 rounded-md border border-[#0f766e] bg-emerald-50/70 dark:bg-emerald-950/30 text-[#0f766e] dark:text-emerald-400 text-left'
+        : 'py-2 px-3 rounded-md border border-ink-line dark:border-ink-darkLine text-zinc-600 dark:text-zinc-300 text-left';
+    });
+    updateAvail();
+  };
+
+  function matchesPool(q) {
+    const s = state.stats[q.id];
+    if (state.pool === 'unused') return !(s && s.chosen !== undefined);
+    if (state.pool === 'incorrect') return !!(s && s.chosen !== undefined && !s.correct);
+    if (state.pool === 'flagged') return !!(s && s.flagged);
+    return true;
+  }
+
+  window.renderCreateSubjects = () => {
+    const part = document.getElementById('cb-part').value;
+    const pSel = document.getElementById('cb-paper');
+    const hasToacs = !!pSel.querySelector('option[value="toacs"]');
+    if (part === 'part2' && !hasToacs) pSel.insertAdjacentHTML('beforeend', '<option value="toacs">TOACS</option>');
+    if (part === 'part1' && hasToacs) pSel.querySelector('option[value="toacs"]').remove();
+
+    const pool = paperBank(part, pSel.value);
+    const counts = {};
+    pool.forEach(q => { counts[q.subject] = (counts[q.subject] || 0) + 1; });
+    const subs = Object.keys(counts).sort();
+    state.selectedSubjects = new Set(subs);
+
+    const box = document.getElementById('cb-subjects');
+    box.innerHTML = subs.length ? subs.map(s => `
+      <label class="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-ink-line dark:border-ink-darkLine cursor-pointer text-xs hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
+        <span class="flex items-center gap-2 min-w-0">
+          <input type="checkbox" checked onchange="toggleSubject('${esc(s).replace(/'/g,"&#39;")}', this.checked)" class="accent-[#0f766e]">
+          <span class="truncate font-medium">${esc(s)}</span>
+        </span>
+        <span class="text-zinc-500 tnum shrink-0">${counts[s]}</span>
+      </label>`).join('') : '<p class="text-xs text-zinc-500 col-span-full py-2">No questions loaded for this selection yet.</p>';
+    document.getElementById('cb-sel-all').textContent = 'Deselect all';
+    updateAvail();
+  };
+
+  window.toggleSubject = (s, checked) => {
+    if (checked) state.selectedSubjects.add(s); else state.selectedSubjects.delete(s);
+    updateAvail();
+  };
+  window.toggleAllSubjects = () => {
+    const boxes = document.querySelectorAll('#cb-subjects input[type=checkbox]');
+    const allChecked = Array.from(boxes).every(b => b.checked);
+    boxes.forEach(b => { b.checked = !allChecked; b.dispatchEvent(new Event('change')); });
+    document.getElementById('cb-sel-all').textContent = allChecked ? 'Select all' : 'Deselect all';
+  };
+
+  function getFilteredCreatePool() {
+    const part = document.getElementById('cb-part').value;
+    const paper = document.getElementById('cb-paper').value;
+    return paperBank(part, paper).filter(q => state.selectedSubjects.has(q.subject) && matchesPool(q));
+  }
+  function updateAvail() {
+    const list = getFilteredCreatePool();
+    document.getElementById('cb-avail').textContent = `${list.length} available`;
+  }
+
+  window.generateBlock = () => {
+    const list = getFilteredCreatePool();
+    if (!list.length) { toast('No questions match your filters', true); return; }
+    const n = Math.max(1, Math.min(list.length, parseInt(document.getElementById('cb-count').value, 10) || 20));
+    const qs = [...list].sort(() => Math.random() - 0.5).slice(0, n);
+    const part = document.getElementById('cb-part').value === 'part1' ? 'Part 1' : 'Part 2';
+    const paper = document.getElementById('cb-paper').value;
+    const lbl = paper === 'all' ? part : `${part} · ${paper === 'paper1' ? 'Paper 1' : paper === 'paper2' ? 'Paper 2' : 'TOACS'}`;
+    openExam(qs, lbl, state.mode);
+  };
+
+  window.quickStart = (part, paper, title, mode='tutor') => {
+    const list = paperBank(part, paper);
+    if (!list.length) { toast('No questions available in this paper yet', true); return; }
+    const qs = [...list].sort(() => Math.random() - 0.5).slice(0, 40);
+    openExam(qs, title, mode);
+  };
+
+  window.startPool = (pool) => {
+    const qs = allBank().filter(q => {
+      const s = state.stats[q.id];
+      return pool === 'incorrect' ? (s && s.chosen !== undefined && !s.correct) : (s && s.flagged);
+    });
+    if (!qs.length) { toast(pool === 'incorrect' ? 'No incorrect items' : 'No marked items'); return; }
+    openExam(qs, pool === 'incorrect' ? 'Incorrect Review' : 'Marked Items', 'tutor');
+  };
+
+  /* ===== 12. PAPERS PAGE ===== */
+  window.renderPapers = (part, paper) => {
+    activePapersTab = [part, paper];
+    const keys = [['part1','paper1'],['part1','paper2'],['part2','paper1'],['part2','toacs']];
+    document.querySelectorAll('#papers-tabs button').forEach((b, i) => {
+      const on = keys[i][0] === part && keys[i][1] === paper;
+      b.className = on ? 'px-3 py-1.5 rounded-md text-xs font-semibold bg-[#0f766e] text-white' : 'px-3 py-1.5 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800';
+    });
+    const list = paperBank(part, paper);
+    const groups = {};
+    list.forEach(q => { (groups[q.subject] = groups[q.subject] || []).push(q); });
+    const keysSub = Object.keys(groups).sort();
+    const wrap = document.getElementById('papers-list');
+    wrap.innerHTML = keysSub.length ? keysSub.map(sub => {
+      const qs = groups[sub];
+      const used = qs.filter(q => state.stats[q.id]?.chosen !== undefined).length;
+      const pct = Math.round((used / qs.length) * 100);
+      return `
+        <div class="px-4 py-3.5 flex items-center justify-between gap-4">
+          <div class="min-w-0 flex-1">
+            <div class="text-[13.5px] font-semibold truncate">${esc(sub)}</div>
+            <div class="flex items-center gap-3 mt-1.5">
+              <div class="flex-1 max-w-[180px] h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden"><div class="h-full bg-[#0f766e] dark:bg-emerald-500" style="width:${pct}%"></div></div>
+              <span class="text-[11px] text-zinc-500 tnum">${used}/${qs.length}</span>
+            </div>
+          </div>
+          <button onclick="openPaperSub('${esc(part)}','${esc(paper)}','${esc(sub).replace(/'/g,"&#39;")}')" class="px-3.5 py-1.5 rounded-md border border-ink-line dark:border-ink-darkLine hover:border-[#0f766e] text-xs font-semibold shrink-0">Start</button>
+        </div>`;
+    }).join('') : `<div class="p-8 text-center text-xs text-zinc-500">No items loaded for ${esc(part.toUpperCase())} ${esc(paper.toUpperCase())}.</div>`;
+  };
+  window.openPaperSub = (part, paper, sub) => {
+    const qs = paperBank(part, paper).filter(q => q.subject === sub);
+    if (qs.length) openExam(qs.slice(0, 40), sub, 'tutor');
+  };
+
+  /* ===== 13. EXAM RUNNER ===== */
+  function openExam(questions, title, mode='tutor', resume=null) {
+    if (state.exam?.timerId) clearInterval(state.exam.timerId);
+    state.exam = {
+      title, mode, questions,
+      idx: resume?.idx || 0,
+      answers: resume?.answers || {},
+      submitted: resume?.submitted || {},
+      strikes: {},
+      timeLeft: resume?.timeLeft ?? (mode === 'timed' ? questions.length * 60 : 0),
+      timerId: null
+    };
+    document.getElementById('view-exam').classList.remove('hidden');
+    document.getElementById('ex-ai').classList.add('hidden');
+    const tEl = document.getElementById('ex-timer');
+    if (mode === 'timed') {
+      tEl.classList.remove('hidden');
+      const paint = () => {
+        const m = Math.floor(Math.max(0, state.exam.timeLeft) / 60), s = Math.max(0, state.exam.timeLeft) % 60;
+        tEl.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        tEl.classList.toggle('bg-rose-700', state.exam.timeLeft <= 60);
+      };
+      paint();
+      state.exam.timerId = setInterval(() => {
+        state.exam.timeLeft--;
+        paint();
+        if (state.exam.timeLeft <= 0) { clearInterval(state.exam.timerId); endBlock(); }
+      }, 1000);
+    } else tEl.classList.add('hidden');
+    renderExam();
+  }
+
+  const FONT_CLASSES = ['ex-scale-sm','ex-scale-md','ex-scale-lg'];
+  window.cycleFont = () => {
+    state.fontScale = (state.fontScale + 1) % 3;
+    const stem = document.getElementById('ex-stem');
+    stem.classList.remove(...FONT_CLASSES);
+    stem.classList.add(FONT_CLASSES[state.fontScale]);
+  };
+
+  function renderExam() {
+    const ex = state.exam; if (!ex) return;
+    const q = ex.questions[ex.idx]; if (!q) return;
+    const L = ['A','B','C','D','E','F'];
+    const isSub = !!ex.submitted[ex.idx];
+    const picked = ex.answers[ex.idx];
+    const marked = !!state.stats[q.id]?.flagged;
+
+    document.getElementById('ex-num').textContent = `Item ${ex.idx + 1} of ${ex.questions.length}`;
+    document.getElementById('ex-meta').textContent = ex.title;
+    document.getElementById('ex-sub').textContent = q.subject + (q.tag ? ` · ${q.tag}` : '');
+    document.getElementById('ex-qid').textContent = `QID ${hashStr(q.id).slice(0,6).toUpperCase()}`;
+    document.getElementById('ex-stem').textContent = q.statement;
+    document.getElementById('ex-mark-btn').classList.toggle('text-amber-300', marked);
+
+    const struck = ex.strikes[ex.idx] || {};
+    document.getElementById('ex-opts').innerHTML = q.options.map((opt, i) => {
+      let cls = 'border-ink-line dark:border-ink-darkLine bg-white dark:bg-[#13161b] hover:border-zinc-400 dark:hover:border-zinc-600';
+      let badge = 'text-zinc-500 border-zinc-300 dark:border-zinc-700';
+      if (!isSub && picked === i) { cls = 'border-[#0f766e] bg-emerald-50/50 dark:bg-emerald-950/25'; badge = 'border-[#0f766e] bg-[#0f766e] text-white'; }
+      if (isSub) {
+        if (i === q.correctOptionIndex) { cls = 'border-emerald-600 bg-emerald-50/80 dark:bg-emerald-950/35'; badge = 'border-emerald-600 bg-emerald-600 text-white'; }
+        else if (picked === i) { cls = 'border-rose-500 bg-rose-50/80 dark:bg-rose-950/30'; badge = 'border-rose-500 bg-rose-500 text-white'; }
+        else { cls = 'border-ink-line dark:border-ink-darkLine opacity-55'; }
+      }
+      return `
+        <div class="flex items-stretch gap-1.5">
+          <button type="button" ${isSub?'disabled':''} onclick="exPick(${i})" class="flex-1 text-left px-3.5 py-3 rounded-lg border transition flex items-start gap-3 ${cls} ${struck[i] && !isSub ? 'opt-struck' : ''}">
+            <span class="w-5 h-5 rounded-full border text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5 ${badge}">${L[i]||''}</span>
+            <span class="text-[14.5px] leading-snug flex-1">${esc(opt)}</span>
+          </button>
+          ${!isSub ? `<button type="button" onclick="exStrike(${i})" title="Cross out" class="w-8 rounded-lg border border-ink-line dark:border-ink-darkLine text-zinc-400 hover:text-zinc-800 dark:hover:text-white text-sm">×</button>` : ''}
+        </div>`;
+    }).join('');
+
+    const exp = document.getElementById('ex-exp');
+    if (isSub) {
+      const ok = picked === q.correctOptionIndex;
+      const optDetails = (q.optionExplanations || []).some(Boolean)
+        ? q.options.map((opt, i) => q.optionExplanations[i]
+            ? `<div class="py-2 ${i === q.correctOptionIndex ? 'text-emerald-800 dark:text-emerald-300' : 'text-zinc-600 dark:text-zinc-400'}"><span class="font-semibold">${L[i]}.</span> ${esc(q.optionExplanations[i])}</div>`
+            : '').join('')
+        : '';
+      exp.classList.remove('hidden');
+      exp.innerHTML = `
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold ${ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${picked === undefined ? 'Unanswered' : (ok ? 'Correct' : 'Incorrect')} · Answer: ${L[q.correctOptionIndex]||''}</span>
+          <button onclick="openExAi(true)" class="inline-flex items-center gap-1 font-medium text-[#0f766e] dark:text-emerald-500 hover:underline"><svg class="w-3.5 h-3.5"><use href="#logo-ai"/></svg>Ask BlockifAI</button>
+        </div>
+        ${q.explanation ? `<div class="text-[14px] leading-relaxed text-zinc-800 dark:text-zinc-200">${esc(q.explanation)}</div>` : ''}
+        ${optDetails ? `<div class="divide-y divide-ink-line dark:divide-ink-darkLine text-[13.5px] leading-relaxed border-t border-b border-ink-line dark:border-ink-darkLine">${optDetails}</div>` : ''}
+        ${q.objective ? `<div class="pl-3.5 border-l-2 border-[#0f766e] dark:border-emerald-500 text-[13.5px]"><div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-0.5">Educational Objective</div><div class="text-zinc-800 dark:text-zinc-200">${esc(q.objective)}</div></div>` : ''}
+        ${q.citation ? `<div class="text-[11.5px] text-zinc-500">Reference: ${esc(q.citation)}</div>` : ''}`;
+    } else exp.classList.add('hidden');
+
+    document.getElementById('ex-sub-btn').classList.toggle('hidden', isSub || ex.mode === 'timed');
+    document.getElementById('ex-prev').disabled = ex.idx === 0;
+    document.getElementById('ex-next').textContent = ex.idx === ex.questions.length - 1 ? 'End Block' : 'Next';
+    renderRail();
+    lucide.createIcons();
+    document.getElementById('ex-scroll').scrollTop = 0;
+  }
+
+  function renderRail() {
+    const ex = state.exam;
+    const html = ex.questions.map((q, i) => {
+      const cur = i === ex.idx, sub = !!ex.submitted[i], ans = ex.answers[i] !== undefined, flg = !!state.stats[q.id]?.flagged;
+      let cls = 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/70 dark:hover:bg-zinc-800';
+      if (sub && ex.mode !== 'timed') cls = ex.answers[i] === q.correctOptionIndex ? 'bg-emerald-600 text-white' : 'bg-rose-500 text-white';
+      else if (ans) cls = 'bg-zinc-300 dark:bg-zinc-700 text-zinc-900 dark:text-white';
+      if (cur) cls += ' ring-1 ring-inset ring-[#0f766e] font-semibold';
+      return `<button onclick="exJump(${i})" class="relative w-9 h-8 rounded text-[11px] font-mono tnum ${cls}">${i+1}${flg?'<span class="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-0.5 right-0.5"></span>':''}</button>`;
+    }).join('');
+    document.getElementById('ex-rail').innerHTML = html;
+    document.getElementById('qgrid-body').innerHTML = html;
+  }
+
+  window.exPick = i => { if (!state.exam || state.exam.submitted[state.exam.idx]) return; state.exam.answers[state.exam.idx] = i; renderExam(); };
+  window.exStrike = i => { const ex = state.exam; ex.strikes[ex.idx] = ex.strikes[ex.idx] || {}; ex.strikes[ex.idx][i] = !ex.strikes[ex.idx][i]; renderExam(); };
+  window.toggleMark = () => {
+    const q = state.exam?.questions[state.exam.idx]; if (!q) return;
+    state.stats[q.id] = { ...(state.stats[q.id] || { subject:q.subject, part:q.part, paper:q.paper }), flagged: !state.stats[q.id]?.flagged };
+    persist(); renderExam();
+  };
+  window.exSubmit = () => {
+    const ex = state.exam; if (!ex) return;
+    if (ex.answers[ex.idx] === undefined) { toast('Select an option first', true); return; }
+    const q = ex.questions[ex.idx];
+    ex.submitted[ex.idx] = true;
+    state.stats[q.id] = { ...(state.stats[q.id]||{}), chosen: ex.answers[ex.idx], correct: ex.answers[ex.idx] === q.correctOptionIndex, subject: q.subject, part: q.part, paper: q.paper };
+    persist(); renderExam();
+  };
+  window.exPrev = () => { if (state.exam?.idx > 0) { state.exam.idx--; renderExam(); } };
+  window.exNext = () => { const ex = state.exam; if (!ex) return; if (ex.idx < ex.questions.length - 1) { ex.idx++; renderExam(); } else endBlock(); };
+  window.exJump = i => { if (!state.exam) return; state.exam.idx = i; document.getElementById('modal-qgrid').classList.add('hidden'); renderExam(); };
+  window.openQGrid = () => document.getElementById('modal-qgrid').classList.remove('hidden');
+
+  window.suspendExam = () => {
+    const ex = state.exam; if (!ex) return;
+    if (ex.timerId) clearInterval(ex.timerId);
+    store.set('fcps_saved', { title:ex.title, mode:ex.mode, idx:ex.idx, answers:ex.answers, submitted:ex.submitted, timeLeft:ex.timeLeft, qIds:ex.questions.map(q=>q.id) });
+    document.getElementById('view-exam').classList.add('hidden');
+    goPage('home');
+    toast('Test suspended');
+  };
+  window.resumeSaved = () => {
+    const s = store.get('fcps_saved'); if (!s) return;
+    const byId = new Map(allBank().map(q => [q.id, q]));
+    const qs = s.qIds.map(id => byId.get(id)).filter(Boolean);
+    if (!qs.length) { discardSaved(); return; }
+    store.set('fcps_saved', null);
+    openExam(qs, s.title, s.mode, s);
+  };
+  window.discardSaved = () => { store.set('fcps_saved', null); renderHome(); };
+
+  window.endBlock = () => {
+    const ex = state.exam; if (!ex) return;
+    if (ex.timerId) clearInterval(ex.timerId);
+    let c = 0, w = 0, sk = 0;
+    ex.questions.forEach((q, i) => {
+      const a = ex.answers[i];
+      if (a === undefined) { sk++; return; }
+      ex.submitted[i] = true;
+      const ok = a === q.correctOptionIndex;
+      if (ok) c++; else w++;
+      state.stats[q.id] = { ...(state.stats[q.id]||{}), chosen:a, correct:ok, subject:q.subject, part:q.part, paper:q.paper };
+    });
+    const pct = Math.round((c / Math.max(1, ex.questions.length)) * 100);
+    state.history.unshift({ title: ex.title, mode: ex.mode, pct, correct: c, total: ex.questions.length, date: Date.now() });
+    persist();
+    store.set('fcps_saved', null);
+    document.getElementById('res-pct').textContent = `${pct}%`;
+    document.getElementById('res-sub').textContent = `${c} correct · ${w} incorrect · ${sk} omitted`;
+    document.getElementById('modal-res').classList.remove('hidden');
+  };
+  window.closeRes = (review) => {
+    document.getElementById('modal-res').classList.add('hidden');
+    if (review) { state.exam.mode = 'tutor'; state.exam.idx = 0; renderExam(); }
+    else { document.getElementById('view-exam').classList.add('hidden'); goPage('home'); }
+  };
+
+  document.addEventListener('keydown', e => {
+    if (document.getElementById('view-exam').classList.contains('hidden')) return;
+    if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)) return;
+    const k = e.key.toLowerCase();
+    const map = { a:0, b:1, c:2, d:3, e:4 };
+    if (k in map && map[k] < (state.exam?.questions[state.exam.idx]?.options.length || 0)) exPick(map[k]);
+    else if (k === 'f') toggleMark();
+    else if (k === 'arrowright') exNext();
+    else if (k === 'arrowleft') exPrev();
+    else if (k === 'enter') {
+      if (state.exam && !state.exam.submitted[state.exam.idx] && state.exam.mode === 'tutor') exSubmit();
+      else exNext();
+    }
+  });
+
+  /* ===== 14. HISTORY, STATS, LABS ===== */
+  function renderHistory() {
+    const rows = state.history || [];
+    document.getElementById('history-rows').innerHTML = rows.length ? rows.map(h => `
+      <tr>
+        <td class="px-4 py-3 font-medium">${esc(h.title)}</td>
+        <td class="px-4 py-3 text-zinc-500 capitalize">${esc(h.mode)}</td>
+        <td class="px-4 py-3 text-right font-semibold tnum">${h.pct}%</td>
+        <td class="px-4 py-3 text-right text-zinc-500 tnum">${h.correct}/${h.total}</td>
+        <td class="px-4 py-3 text-right text-zinc-500 tnum">${new Date(h.date).toLocaleDateString()}</td>
+      </tr>`).join('') : '<tr><td colspan="5" class="px-4 py-8 text-center text-zinc-500">No completed tests yet.</td></tr>';
+  }
+
+  function renderStats() {
+    const s = summaryStats();
+    document.getElementById('st-acc').textContent = `${s.acc}%`;
+    document.getElementById('st-ratio').textContent = `${s.correct} / ${s.used}`;
+    document.getElementById('st-wrong').textContent = s.wrong;
+    document.getElementById('st-flag').textContent = s.flagged;
+    const bySub = {};
+    Object.values(state.stats || {}).forEach(v => {
+      if (v.chosen === undefined) return;
+      const k = v.subject || 'Other';
+      bySub[k] = bySub[k] || { a:0, c:0 };
+      bySub[k].a++; if (v.correct) bySub[k].c++;
+    });
+    const subs = Object.keys(bySub).sort();
+    document.getElementById('st-breakdown').innerHTML = subs.length ? subs.map(k => {
+      const p = Math.round((bySub[k].c / bySub[k].a) * 100);
+      return `<div class="px-4 py-3"><div class="flex justify-between mb-1.5"><span class="font-medium">${esc(k)}</span><span class="tnum text-zinc-500">${p}% (${bySub[k].c}/${bySub[k].a})</span></div><div class="h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden"><div class="h-full bg-[#0f766e] dark:bg-emerald-500" style="width:${p}%"></div></div></div>`;
+    }).join('') : '<div class="px-4 py-8 text-center text-zinc-500">No data yet.</div>';
+  }
+
+  function renderLabs() {
+    const LABS = [
+      ['Hematology', 'Hb: M 13.5–17.5, F 12.0–16.0 g/dL · WBC: 4.5–11.0 ×10³/µL · Platelets: 150–400 ×10³/µL · MCV: 80–100 fL'],
+      ['Chemistry', 'Na⁺: 136–145 · K⁺: 3.5–5.0 · Cl⁻: 98–106 · HCO₃⁻: 22–28 mEq/L · Urea: 15–40 · Cr: 0.6–1.2 mg/dL · Ca²⁺: 8.5–10.5'],
+      ['ABG', 'pH: 7.35–7.45 · PaCO₂: 35–45 mmHg · PaO₂: 80–100 mmHg · Anion gap: 8–12 mEq/L'],
+      ['Hepatic', 'ALT/AST: 10–40 U/L · ALP: 40–130 U/L · Total bilirubin: 0.1–1.2 mg/dL · Albumin: 3.5–5.0 g/dL'],
+      ['Ascitic Fluid', 'PMN ≥ 250/mm³: SBP · SAAG ≥ 1.1 g/dL: portal hypertension · SAAG < 1.1 g/dL: non-portal']
+    ];
+    document.getElementById('labs-body').innerHTML = LABS.map(([k, v]) => `
+      <div class="pb-3 border-b last:border-b-0 border-ink-line dark:border-ink-darkLine">
+        <div class="font-semibold text-[#0f766e] dark:text-emerald-400 mb-0.5">${esc(k)}</div>
+        <div class="text-zinc-600 dark:text-zinc-300 leading-relaxed">${esc(v)}</div>
+      </div>`).join('');
+  }
+  window.openLabs = () => document.getElementById('modal-labs').classList.remove('hidden');
+
+  /* ===== 15. BLOCKIFAI (system_config/ai) ===== */
+  async function getAiKey() {
+    if (state.aiKey) return state.aiKey;
+    try {
+      const d = await db.collection('system_config').doc('ai').get();
+      if (d.exists && d.data()?.gemini_key) { state.aiKey = String(d.data().gemini_key).trim(); return state.aiKey; }
+    } catch {}
+    return null;
+  }
+
+  async function callAi(messages) {
+    const key = await getAiKey();
+    if (!key) throw new Error(state.isGuest ? 'Sign in to use BlockifAI.' : 'Unable to connect right now.');
+    if (key.startsWith('AIza')) {
+      const sys = messages.find(m => m.role === 'system')?.content || '';
+      const contents = messages.filter(m => m.role !== 'system').map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content) }] }));
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ systemInstruction: sys ? { parts:[{text:sys}] } : undefined, contents, generationConfig:{ temperature:0.25, maxOutputTokens:1600 } })
+      });
+      if (!r.ok) throw new Error('Request failed.');
+      const d = await r.json();
+      return d.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    }
+    for (const model of ['llama-3.3-70b-versatile','openai/gpt-oss-20b','llama-3.1-8b-instant']) {
+      try {
+        const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':`Bearer ${key}` },
+          body: JSON.stringify({ model, messages, temperature:0.25, max_tokens:1600 })
+        });
+        if (r.ok) {
+          const d = await r.json();
+          const t = d.choices?.[0]?.message?.content;
+          if (t) return t.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        }
+      } catch {}
+    }
+    throw new Error('Request failed.');
+  }
+
+  function safeMd(raw) {
+    let s = esc(raw);
+    s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/^### (.+)$/gm, '<h3>$1</h3>').replace(/^## (.+)$/gm, '<h2>$1</h2>');
+    s = s.replace(/^- (.+)$/gm, '<li>$1</li>');
+    s = s.replace(/((?:<li>.*<\/li>\n?)+)/g, '<ul>$1</ul>');
+    s = s.replace(/(?:^\|.*\|\n?)+/gm, m => {
+      const rows = m.trim().split('\n').filter(r => !/^[\s|:-]+$/.test(r));
+      return '<table>' + rows.map((r, i) => '<tr>' + r.split('|').filter(Boolean).map(c => i ? `<td>${c.trim()}</td>` : `<th>${c.trim()}</th>`).join('') + '</tr>').join('') + '</table>';
+    });
+    return s.replace(/\n{2,}/g, '</p><p>').replace(/\n/g, '<br>');
+  }
+
+  window.resetAiChat = () => {
+    state.aiMsgs = [];
+    document.getElementById('ai-msgs').innerHTML = `
+      <div class="max-w-md mx-auto py-12 text-center space-y-2.5">
+        <svg class="w-7 h-7 mx-auto"><use href="#logo-ai"/></svg>
+        <div class="text-sm font-semibold">Ask BlockifAI</div>
+        <p class="text-xs text-zinc-500">Clinical concepts, differentials, management pathways, or explanations for FCPS Part 1 and Part 2.</p>
+      </div>`;
+  };
+
+  window.sendAi = async e => {
+    e.preventDefault();
+    const inp = document.getElementById('ai-inp');
+    const txt = inp.value.trim(); if (!txt) return;
+    inp.value = '';
+    const box = document.getElementById('ai-msgs');
+    if (!state.aiMsgs.length) box.innerHTML = '';
+    state.aiMsgs.push({ role:'user', content:txt });
+    box.insertAdjacentHTML('beforeend', `<div class="flex justify-end"><div class="max-w-[82%] bg-[#0f766e] text-white px-3.5 py-2 rounded-lg text-[13.5px]">${esc(txt)}</div></div>`);
+    const lid = 'l_' + Date.now();
+    box.insertAdjacentHTML('beforeend', `<div id="${lid}" class="text-xs text-zinc-400">Thinking...</div>`);
+    box.scrollTop = box.scrollHeight;
+    try {
+      const sys = `You are BlockifAI, a concise clinical tutor for CPSP FCPS (${state.track === 'part1' ? 'Part 1 Paper 1 & 2' : 'Part 2 Written & TOACS'}). Use clear headings, short points, and tables where useful.`;
+      const reply = await callAi([{ role:'system', content:sys }, ...state.aiMsgs.slice(-8)]);
+      state.aiMsgs.push({ role:'assistant', content:reply });
+      document.getElementById(lid).outerHTML = `<div class="max-w-[92%] text-[13.5px] text-zinc-800 dark:text-zinc-200 prose-q">${safeMd(reply)}</div>`;
+    } catch (err) {
+      document.getElementById(lid).outerHTML = `<div class="text-xs text-rose-600 dark:text-rose-400">${esc(err.message)}</div>`;
+    }
+    box.scrollTop = box.scrollHeight;
+  };
+
+  window.openExAi = async (auto=false) => {
+    const d = document.getElementById('ex-ai');
+    const b = document.getElementById('ex-ai-body');
+    d.classList.remove('hidden');
+    if (auto) {
+      const q = state.exam.questions[state.exam.idx];
+      b.innerHTML = '<p class="text-zinc-400">Thinking...</p>';
+      try {
+        const reply = await callAi([
+          { role:'system', content:'You are BlockifAI, a concise clinical tutor for FCPS.' },
+          { role:'user', content:`Explain this question clearly — why the correct option is right and why the other options are wrong.\n\nStem: ${q.statement}\nOptions: ${q.options.join(' | ')}\nCorrect: ${q.options[q.correctOptionIndex]}` }
+        ]);
+        b.innerHTML = safeMd(reply);
+      } catch (err) { b.innerHTML = `<p class="text-rose-600">${esc(err.message)}</p>`; }
+    } else if (!b.innerHTML.trim()) b.innerHTML = '<p class="text-zinc-500">Ask about this question below.</p>';
+  };
+
+  window.askExAi = async e => {
+    e.preventDefault();
+    const inp = document.getElementById('ex-ai-inp');
+    const txt = inp.value.trim(); if (!txt) return;
+    inp.value = '';
+    const q = state.exam?.questions[state.exam.idx];
+    const b = document.getElementById('ex-ai-body');
+    b.innerHTML = '<p class="text-zinc-400">Thinking...</p>';
+    try {
+      const reply = await callAi([
+        { role:'system', content:'You are BlockifAI, a concise clinical tutor for FCPS.' },
+        { role:'user', content:`Question: ${q?.statement || ''}\nFollow-up: ${txt}` }
+      ]);
+      b.innerHTML = safeMd(reply);
+    } catch (err) { b.innerHTML = `<p class="text-rose-600">${esc(err.message)}</p>`; }
+  };
+
+  /* ===== 16. ADMIN (role === 'master') ===== */
+  async function checkAdmAi() {
+    const el = document.getElementById('adm-ai-stat');
+    const k = await getAiKey();
+    el.textContent = k ? `AI connected (${k.startsWith('AIza')?'Gemini':'Groq'})` : 'AI key missing';
+  }
+
+  window.admAddQ = async e => {
+    e.preventDefault();
+    if (!isAdmin()) return;
+    const options = ['adm-a','adm-b','adm-c','adm-d','adm-e'].map(id => document.getElementById(id).value.trim()).filter(Boolean);
+    const ans = Math.min(options.length - 1, parseInt(document.getElementById('adm-ans').value, 10) || 0);
+    try {
+      await db.collection('fcps_questions').add({
+        part: document.getElementById('adm-part').value,
+        paper: document.getElementById('adm-paper').value,
+        subject: document.getElementById('adm-spec').value.trim(),
+        statement: document.getElementById('adm-stmt').value.trim(),
+        options, correctOptionIndex: ans,
+        objective: document.getElementById('adm-obj').value.trim(),
+        explanation: document.getElementById('adm-exp').value.trim(),
+        createdAt: Date.now(), createdBy: state.user.uid
+      });
+      e.target.reset();
+      toast('Saved');
+      loadPart2Cloud();
+    } catch (err) { toast(err.message, true); }
+  };
+
+  window.admImport = async () => {
+    if (!isAdmin()) return;
+    let arr;
+    try { arr = JSON.parse(document.getElementById('adm-json').value); if (!Array.isArray(arr)) throw 0; }
+    catch { toast('Invalid JSON', true); return; }
+    const batch = db.batch();
+    let n = 0;
+    arr.slice(0, 100).forEach(q => {
+      const norm = normalizeItem(q, q.part === 'part2' ? 'part2' : 'part1', ['paper1','paper2','toacs'].includes(q.paper) ? q.paper : 'paper1', n);
+      if (!norm) return;
+      const ref = db.collection('fcps_questions').doc();
+      batch.set(ref, {
+        part: norm.part, paper: norm.paper, subject: norm.subject, tag: norm.tag,
+        statement: norm.statement, options: norm.options, optionExplanations: norm.optionExplanations,
+        correctOptionIndex: norm.correctOptionIndex, explanation: norm.explanation,
+        objective: norm.objective, citation: norm.citation, createdAt: Date.now()
+      });
+      n++;
+    });
+    if (!n) { toast('No valid items', true); return; }
+    try { await batch.commit(); document.getElementById('adm-json').value = ''; toast(`Imported ${n}`); loadPart2Cloud(); }
+    catch (err) { toast(err.message, true); }
+  };
+
+  function renderAdminList() {
+    document.getElementById('adm-qcnt').textContent = state.p2Cloud.length;
+    document.getElementById('adm-qlist').innerHTML = state.p2Cloud.length ? state.p2Cloud.map(q => `
+      <div class="py-2 flex items-center justify-between gap-2">
+        <div class="min-w-0"><span class="font-medium text-[#0f766e] dark:text-emerald-400">${esc(q.part.toUpperCase())} · ${esc(q.paper.toUpperCase())} · ${esc(q.subject)}</span><div class="truncate text-zinc-600 dark:text-zinc-300">${esc(q.statement)}</div></div>
+        <button onclick="admDel('${esc(q.id)}')" class="text-rose-600 font-medium px-2 py-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/30 shrink-0">Delete</button>
+      </div>`).join('') : '<div class="py-4 text-zinc-500">No cloud items saved yet.</div>';
+  }
+
+  window.admDel = async id => {
+    if (!isAdmin()) return;
+    try { await db.collection('fcps_questions').doc(id).delete(); toast('Deleted'); loadPart2Cloud(); }
+    catch (err) { toast(err.message, true); }
+  };
+
+  window.admUsers = async () => {
+    if (!isAdmin()) return;
+    const box = document.getElementById('adm-users');
+    box.innerHTML = '<div class="py-2 text-zinc-500">Loading...</div>';
+    try {
+      const snap = await db.collection('users').limit(100).get();
+      const rows = [];
+      snap.forEach(doc => {
+        const d = doc.data();
+        rows.push(`<div class="py-2 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-medium truncate">${esc(d.fullName || d.email || doc.id)}</div><div class="text-zinc-500 text-[10.5px] truncate">${esc(d.email || '')}</div></div><span class="text-[10.5px] font-medium px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800">${esc(d.role || 'student')}</span></div>`);
+      });
+      box.innerHTML = rows.join('') || '<div class="py-2 text-zinc-500">No users.</div>';
+    } catch (err) { box.innerHTML = `<div class="py-2 text-rose-600">${esc(err.message)}</div>`; }
+  };
+
+  lucide.createIcons();
+})();
+</script>
+</body>
+</html>
