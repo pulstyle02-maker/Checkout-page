@@ -1452,7 +1452,14 @@
 
                 <!-- INDIVIDUAL BLOCKS LIST (English digits for display, no year names) -->
                 <div id="select-blocks-anchor" role="tabpanel" class="hidden scroll-mt-24">
-                    <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mb-4">Unlock any single block for one year.</p>
+                    <p class="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mb-3">Unlock any single block for one year.</p>
+
+                    <div class="mb-4 px-4 py-3 rounded-xl border border-[#549b74]/30 bg-[#edf4f0]/75 dark:bg-[#15211b]/80 text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                        <span class="font-bold text-zinc-900 dark:text-white">Existing users (subscribed before Dec 10, 2026):</span>
+                        Already have 1 block? Each additional block starts at <strong class="font-bold text-[#2f7d53] dark:text-[#78cf99]">Rs. 2,000</strong>.
+                        Already have 2 blocks? Your 3rd block starts at <strong class="font-bold text-[#2f7d53] dark:text-[#78cf99]">Rs. 500</strong>.
+                        Active discounts apply on top, and your exact price syncs automatically when you sign in at checkout.
+                    </div>
 
                     <div class="divide-y divide-zinc-200 dark:divide-zinc-800 border-t border-b border-zinc-200 dark:border-zinc-800">
                         <button type="button" onclick="pickAccessForPlans('block_2')" class="w-full px-4 py-4 flex items-center justify-between gap-3 text-left text-sm bg-white/50 dark:bg-[#141715]/70 hover:bg-white dark:hover:bg-[#191d1a] transition-colors">
@@ -1552,6 +1559,12 @@
                         <span>Back to blocks &amp; bundles</span>
                     </button>
                     <span id="tier-selection-pill" class="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Annual plan</span>
+                </div>
+
+                <div id="tier-existing-user-note" class="hidden mb-6 px-4 py-3 rounded-xl border border-[#549b74]/30 bg-[#edf4f0]/75 dark:bg-[#15211b]/80 text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                    <span class="font-bold text-zinc-900 dark:text-white">Existing user pricing (before Dec 10, 2026):</span>
+                    1 block owned: <strong class="font-bold text-[#2f7d53] dark:text-[#78cf99]">Rs. 2,000</strong> default base per additional block ·
+                    2 blocks owned: <strong class="font-bold text-[#2f7d53] dark:text-[#78cf99]">Rs. 500</strong> default base for your 3rd block (discounts apply after). Exact price syncs from your account when you sign in.
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 md:gap-5">
@@ -1963,9 +1976,10 @@
             <!-- STEP 3: Existing User Checkout View -->
             <div id="checkout-view-existing" class="hidden w-full flex-col">
                 <h2 class="text-3xl font-extrabold text-white tracking-tight mb-1.5">Add access</h2>
-                <p class="text-white/85 font-medium text-sm mb-6">Welcome back, <strong id="existing-user-name" class="font-bold text-white">Student</strong>.</p>
+                <p class="text-white/85 font-medium text-sm mb-2">Welcome back, <strong id="existing-user-name" class="font-bold text-white">Student</strong>.</p>
+                <p id="existing-loyalty-note" class="hidden text-sm font-semibold text-[#b8f5cf] leading-relaxed mb-6"></p>
 
-                <div class="bg-white rounded-2xl p-6 border border-zinc-200 mb-6 text-zinc-900">
+                <div class="bg-white rounded-2xl p-6 border border-zinc-200 mb-6 text-zinc-900 mt-3">
                     <h3 class="text-xs font-semibold text-zinc-500 mb-2">Your current access</h3>
                     <div id="existing-active-blocks" class="flex flex-wrap gap-2 mb-5"></div>
 
@@ -2603,14 +2617,81 @@
             return null;
         }
 
-        function getTierPrice(tierKey, isBundle = false, blockId = '') {
-            const regular = getRegularTierPrice(tierKey, isBundle);
+        // ================= EXISTING USER LOYALTY PRICING (Subscribed before Dec 10, 2026) =================
+        const EXISTING_USER_CUTOFF_MS = new Date('2026-12-10T00:00:00+05:00').getTime();
+        const EXISTING_USER_ONE_BLOCK_PRICE = 2000;
+        const EXISTING_USER_TWO_BLOCKS_PRICE = 500;
+
+        function parseSubscriptionDateMs(value) {
+            if (!value) return NaN;
+            if (typeof value === 'number') return value;
+            if (value instanceof Date) return value.getTime();
+            if (typeof value.toDate === 'function') return value.toDate().getTime();
+            if (typeof value.seconds === 'number') return value.seconds * 1000;
+            const parsed = Date.parse(value);
+            return Number.isNaN(parsed) ? NaN : parsed;
+        }
+
+        function getExistingUserPricing(userDoc, firebaseUser, isBundle = false) {
+            if (!userDoc || isBundle) return null;
+            const createdMs = parseSubscriptionDateMs(userDoc.createdAt)
+                || parseSubscriptionDateMs(firebaseUser?.metadata?.creationTime);
+            if (!Number.isFinite(createdMs) || createdMs >= EXISTING_USER_CUTOFF_MS) return null;
+
+            const rawBlocks = Array.isArray(userDoc.purchasedBlocks) ? userDoc.purchasedBlocks : [];
+            const ownedBlocks = new Set(rawBlocks.filter(b => b && b !== 'ALL'));
+            const ownedCount = ownedBlocks.size;
+
+            if (ownedCount === 1) {
+                return {
+                    eligible: true,
+                    ownedCount,
+                    basePrice: EXISTING_USER_ONE_BLOCK_PRICE,
+                    label: 'Existing User (1 Block) · Rs. 2,000 Base'
+                };
+            }
+            if (ownedCount >= 2) {
+                return {
+                    eligible: true,
+                    ownedCount,
+                    basePrice: EXISTING_USER_TWO_BLOCKS_PRICE,
+                    label: 'Existing User (2+ Blocks) · Rs. 500 Base'
+                };
+            }
+            return null;
+        }
+
+        function getTierPrice(tierKey, isBundle = false, blockId = '', baseOverride = null) {
+            const regular = baseOverride != null ? baseOverride : getRegularTierPrice(tierKey, isBundle);
             const targetId = blockId || (isBundle ? 'bundle_2nd' : selectedBlockId);
             const sale = getActiveSaleInfo(targetId);
             if (sale) {
                 return Math.round(regular * (1 - sale.pct / 100));
             }
             return regular;
+        }
+
+        function syncExistingLoyaltyNote() {
+            const noteEl = document.getElementById('existing-loyalty-note');
+            if (!noteEl) return;
+            if (!existingUserPricing) {
+                noteEl.classList.add('hidden');
+                noteEl.textContent = '';
+                return;
+            }
+            const sale = getActiveSaleInfo(checkoutContext.id);
+            const baseFormatted = existingUserPricing.basePrice.toLocaleString();
+            const discountedPrice = getTierPrice(checkoutContext.tier, checkoutContext.isBundle, checkoutContext.id, existingUserPricing.basePrice);
+            const ownedLabel = existingUserPricing.ownedCount === 1
+                ? 'you already have 1 block'
+                : 'you already have 2 or more blocks';
+
+            if (sale) {
+                noteEl.textContent = `Welcome back! Because ${ownedLabel}, your returning-student price is Rs. ${baseFormatted} — and with ${sale.pct}% off, you pay just Rs. ${discountedPrice.toLocaleString()}.`;
+            } else {
+                noteEl.textContent = `Welcome back! Because ${ownedLabel}, your returning-student price for this block is Rs. ${baseFormatted}.`;
+            }
+            noteEl.classList.remove('hidden');
         }
 
         function syncWinterSaleListRows() {
@@ -3405,6 +3486,7 @@
             const breadcrumb = document.getElementById('plans-breadcrumb');
             const breadcrumbCur = document.getElementById('plans-breadcrumb-current');
             const pill = document.getElementById('tier-selection-pill');
+            const existingNote = document.getElementById('tier-existing-user-note');
             const plansEl = document.getElementById('plans');
 
             currentPlansView = view;
@@ -3427,6 +3509,7 @@
                         : `${b.subtitle} · Choose one annual plan.`;
                 }
                 if (pill) pill.textContent = b.isBundle ? 'Full-year bundle' : 'Individual block';
+                if (existingNote) existingNote.classList.toggle('hidden', Boolean(b.isBundle));
             } else {
                 stepTiers?.classList.add('hidden');
                 stepSelect?.classList.remove('hidden', 'plans-view-enter');
@@ -3539,6 +3622,7 @@
             tierName: 'Blockify Ultimate'
         };
         let authenticatedUserDoc = null;
+        let existingUserPricing = null;
         let appliedPromo = null;
         let originalPrice = 1500;
         let finalPrice = 1500;
@@ -3547,11 +3631,12 @@
             const isBundle = Boolean(checkoutContext.isBundle);
             const activeBlockId = checkoutContext.id;
             const sale = getActiveSaleInfo(activeBlockId);
+            const baseOverride = existingUserPricing ? existingUserPricing.basePrice : null;
 
             document.querySelectorAll('.co-tier-btn').forEach(btn => {
                 const tKey = btn.getAttribute('data-co-tier');
                 const shortName = tKey === 'starter' ? 'Starter' : (tKey === 'plus' ? 'Plus' : 'Ultimate');
-                const tPrice = getTierPrice(tKey, isBundle, activeBlockId);
+                const tPrice = getTierPrice(tKey, isBundle, activeBlockId, baseOverride);
                 btn.innerHTML = `${shortName}<br>${tPrice.toLocaleString()}/yr`;
 
                 if (tKey === checkoutContext.tier) {
@@ -3565,9 +3650,10 @@
 
             const tierTitle = TIER_CATALOG[checkoutContext.tier]?.name.toUpperCase() || 'BLOCKIFY ULTIMATE';
             const saleSuffix = sale ? ` · ${sale.shortLabel}` : '';
+            const loyaltySuffix = existingUserPricing ? ` · EXISTING USER (${existingUserPricing.ownedCount === 1 ? '1 BLOCK' : '2+ BLOCKS'})` : '';
             const labelText = isBundle
                 ? `${tierTitle} · 3-BLOCK BUNDLE / YEAR${saleSuffix}`
-                : `${tierTitle} · PER YEAR${saleSuffix}`;
+                : `${tierTitle} · PER YEAR${saleSuffix}${loyaltySuffix}`;
 
             const exTierEl = document.getElementById('existing-checkout-tier');
             const newTierEl = document.getElementById('new-payment-tier');
@@ -3576,7 +3662,7 @@
 
             const authTierBadge = document.getElementById('auth-tier-badge');
             if (authTierBadge) {
-                const activePrice = getTierPrice(checkoutContext.tier, isBundle, activeBlockId);
+                const activePrice = getTierPrice(checkoutContext.tier, isBundle, activeBlockId, baseOverride);
                 authTierBadge.textContent = `${tierTitle} · RS. ${activePrice.toLocaleString()} / YEAR${saleSuffix}`;
             }
         }
@@ -3586,7 +3672,8 @@
             const t = TIER_CATALOG[tierKey];
             const activeBlockId = checkoutContext.id;
             const sale = getActiveSaleInfo(activeBlockId);
-            const activePrice = getTierPrice(tierKey, checkoutContext.isBundle, activeBlockId);
+            const baseOverride = existingUserPricing ? existingUserPricing.basePrice : null;
+            const activePrice = getTierPrice(tierKey, checkoutContext.isBundle, activeBlockId, baseOverride);
             checkoutContext.tier = t.key;
             checkoutContext.tierName = `${t.name} (${t.desc})${sale ? sale.tierSuffix : ''}`;
             checkoutContext.price = activePrice;
@@ -3631,6 +3718,8 @@
                 tierName: tierName
             };
             appliedPromo = null;
+            existingUserPricing = null;
+            syncExistingLoyaltyNote();
             originalPrice = price;
             finalPrice = price;
 
@@ -3727,6 +3816,9 @@
                 }, 30);
             }
 
+            existingUserPricing = null;
+            authenticatedUserDoc = null;
+            syncExistingLoyaltyNote();
             auth.signOut().catch(() => {});
         }
 
@@ -3970,7 +4062,81 @@
                 });
         }
 
+        function getFriendlyAuthError(error, mode = 'login') {
+            const code = (error && error.code) ? error.code : '';
+            switch (code) {
+                case 'auth/invalid-credential':
+                case 'auth/invalid-login-credentials':
+                case 'auth/wrong-password':
+                    return 'Incorrect email or password. Please double-check and try again.';
+                case 'auth/user-not-found':
+                    return 'No Blockify account found with that email. Check for typos or register as a new student.';
+                case 'auth/invalid-email':
+                    return 'Please enter a valid email address.';
+                case 'auth/too-many-requests':
+                    return 'Too many failed attempts. Please wait a few minutes and try again.';
+                case 'auth/user-disabled':
+                    return 'This account has been disabled. Please contact Blockify support.';
+                case 'auth/network-request-failed':
+                    return 'Connection problem. Check your internet and try again.';
+                case 'auth/weak-password':
+                    return 'Please choose a stronger password (at least 6 characters).';
+                case 'unavailable':
+                case 'deadline-exceeded':
+                case 'failed-precondition':
+                    return 'Still connecting to your account. Please wait a second and tap Sign In again.';
+                default: {
+                    const msg = String((error && error.message) || '').toLowerCase();
+                    if (msg.includes('offline') || msg.includes('not active') || msg.includes('unavailable') || msg.includes('network')) {
+                        return 'Still connecting to your account. Please wait a second and tap Sign In again.';
+                    }
+                    return mode === 'signup'
+                        ? 'We could not create your account right now. Please try again.'
+                        : 'We could not sign you in right now. Please try again.';
+                }
+            }
+        }
+
         // --- AUTH & CHECKOUT SUBMISSIONS ---
+        function withTimeout(promise, ms) {
+            let timer;
+            return Promise.race([
+                promise.finally(() => clearTimeout(timer)),
+                new Promise((_, reject) => {
+                    timer = setTimeout(() => {
+                        const err = new Error('Request timed out');
+                        err.code = 'deadline-exceeded';
+                        reject(err);
+                    }, ms);
+                })
+            ]);
+        }
+
+        async function fetchUserDocWithRetry(uid, maxAttempts = 3) {
+            const ref = db.collection('users').doc(uid);
+            let lastErr = null;
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                try {
+                    return await withTimeout(ref.get(), 5000);
+                } catch (err) {
+                    lastErr = err;
+                    const code = String(err?.code || '').toLowerCase();
+                    const msg = String(err?.message || '').toLowerCase();
+                    const isTransient = code === 'unavailable'
+                        || code === 'deadline-exceeded'
+                        || code === 'failed-precondition'
+                        || msg.includes('offline')
+                        || msg.includes('not active')
+                        || msg.includes('unavailable')
+                        || msg.includes('client is')
+                        || msg.includes('timed out');
+                    if (!isTransient || attempt === maxAttempts) break;
+                    await new Promise(resolve => setTimeout(resolve, 350 * attempt));
+                }
+            }
+            throw lastErr;
+        }
+
         async function handleExistingLogin(e) {
             e.preventDefault();
             const btn = document.getElementById('btn-submit-login');
@@ -3985,7 +4151,7 @@
 
             try {
                 const userCred = await auth.signInWithEmailAndPassword(email, pass);
-                const doc = await db.collection('users').doc(userCred.user.uid).get();
+                const doc = await fetchUserDocWithRetry(userCred.user.uid);
                 authenticatedUserDoc = doc.exists ? doc.data() : { fullName: 'Student', email, purchasedBlocks: [] };
 
                 const blocks = authenticatedUserDoc.purchasedBlocks || [];
@@ -4009,6 +4175,20 @@
                     return;
                 }
 
+                existingUserPricing = getExistingUserPricing(authenticatedUserDoc, userCred.user, checkoutContext.isBundle);
+                appliedPromo = null;
+                document.getElementById('promo-input-existing').value = '';
+                document.getElementById('promo-feedback-existing').classList.add('hidden');
+
+                const baseOverride = existingUserPricing ? existingUserPricing.basePrice : null;
+                const syncedPrice = getTierPrice(checkoutContext.tier, checkoutContext.isBundle, checkoutContext.id, baseOverride);
+                checkoutContext.price = syncedPrice;
+                originalPrice = syncedPrice;
+                finalPrice = syncedPrice;
+                updatePriceUI(finalPrice);
+                syncCheckoutTierButtons();
+                syncExistingLoyaltyNote();
+
                 document.getElementById('existing-user-name').textContent = authenticatedUserDoc.fullName || 'Student';
 
                 const activeDiv = document.getElementById('existing-active-blocks');
@@ -4023,7 +4203,7 @@
                 switchCheckoutView('existing');
             } catch (error) {
                 err.className = 'bg-rose-500/20 border border-rose-400 text-white px-4 py-3 rounded-xl mb-5 text-sm font-semibold flex items-center gap-2';
-                err.innerHTML = `<i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i><span>${error.message || 'Sign in failed.'}</span>`;
+                err.innerHTML = `<i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i><span>${getFriendlyAuthError(error, 'login')}</span>`;
                 err.classList.remove('hidden');
                 btn.textContent = 'Sign In';
                 btn.disabled = false;
@@ -4136,7 +4316,7 @@
                 if (error.code === 'auth/email-already-in-use') {
                     err.innerHTML = `<i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i><span>Email already exists. Please go back and sign in.</span>`;
                 } else {
-                    err.innerHTML = `<i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i><span>${error.message || 'Could not create account.'}</span>`;
+                    err.innerHTML = `<i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i><span>${getFriendlyAuthError(error, 'signup')}</span>`;
                 }
                 err.classList.remove('hidden');
                 btn.textContent = 'Create Account';
@@ -4169,6 +4349,10 @@
             formData.append('Subscription_Tier', checkoutContext.tier);
             formData.append('Calculated_Price', finalPrice);
             formData.append('Promo_Applied', appliedPromo ? appliedPromo.code : 'None');
+            if (existingUserPricing) {
+                formData.append('Existing_User_Base_Price', existingUserPricing.basePrice);
+                formData.append('Owned_Blocks_Count', existingUserPricing.ownedCount);
+            }
 
             fetch(form.action, {
                 method: 'POST',
