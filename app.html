@@ -3546,21 +3546,27 @@ h1, h2, h3, h4, h5, h6, .font-display {
         (function initBlockifySplashAndOffline() {
             const splash = document.getElementById('blockify-app-splash');
             const isShared = /[?#&]mcq=/i.test(window.location.href);
+            let _splashDismissed = false;
+            window.__dismissBlockifySplash = function() {
+                if (_splashDismissed || !splash) return;
+                _splashDismissed = true;
+                requestAnimationFrame(() => {
+                    splash.classList.add('splash-zooming');
+                    setTimeout(() => {
+                        splash.classList.add('splash-fade-out');
+                        setTimeout(() => {
+                            splash.classList.add('splash-done');
+                            try { splash.remove(); } catch (e) {}
+                        }, 180);
+                    }, 320);
+                });
+            };
             if (!splash || isShared) {
                 if (splash) splash.classList.add('splash-done');
             } else {
                 setTimeout(() => {
-                    requestAnimationFrame(() => {
-                        splash.classList.add('splash-zooming');
-                        setTimeout(() => {
-                            splash.classList.add('splash-fade-out');
-                            setTimeout(() => {
-                                splash.classList.add('splash-done');
-                                try { splash.remove(); } catch (e) {}
-                            }, 220);
-                        }, 600);
-                    });
-                }, 1350);
+                    if (!_splashDismissed) window.__dismissBlockifySplash();
+                }, 400);
             }
             const updateOfflineUI = () => {
                 const ov = document.getElementById('blockify-offline-overlay');
@@ -8126,9 +8132,12 @@ const rawBase = 'https://raw.githubusercontent.com/pulstyle02-maker/Checkout-pag
 const cdnBase = 'https://cdn.jsdelivr.net/gh/pulstyle02-maker/Checkout-page@main/';
 const rawUrl = String(url || '').replace(cdnBase, rawBase);
 const isGuestNow = (typeof appState !== 'undefined' && appState.isGuest);
-// Guest mode: fast jsDelivr edge CDN first with automatic GitHub raw fallback. Logged-in: direct GitHub raw.
-const candidates = isGuestNow && rawUrl.startsWith(rawBase)
-    ? [rawUrl.replace(rawBase, cdnBase), rawUrl]
+const activeBlockForCdn = (typeof normalizeBlockName === 'function' && typeof appState !== 'undefined') ? normalizeBlockName(appState.academicBlock) : '';
+const isBlock8Now = (activeBlockForCdn === 'VIII') || /\/b8(?:[^0-9]|$)/i.test(rawUrl) || /3rdyearsyllabus\.json/i.test(rawUrl) || /fores?nsics\.json/i.test(rawUrl);
+const cleanCdnUrl = rawUrl.replace(rawBase, cdnBase).replace(/([?&])(nocache|t)=[^&]*(&?)/g, (_, p1, _p2, p3) => (p3 ? p1 : '')).replace(/[?&]$/, '');
+// Guest mode & Block VIII: fast jsDelivr edge CDN first (cached edge URL) with automatic GitHub raw fallback.
+const candidates = (isGuestNow || isBlock8Now) && rawUrl.startsWith(rawBase)
+    ? [cleanCdnUrl, rawUrl]
     : [rawUrl];
 for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
 const targetUrl = candidates[cIdx];
@@ -10517,22 +10526,39 @@ return null;
                 saveLocalNoteAiLinks(appState.userData.noteAiLinks);
             }
 
-            // Multi-block safe block & year resolver (prevents 2nd_ALL / multi-block mismatch crashes)
+            // Multi-block safe block & year resolver (prevents 2nd_ALL / multi-block mismatch & Block I default on PWA launch)
+            const activeUid = (appState.currentUser && appState.currentUser.uid) || localStorage.getItem('blockify_last_uid') || '';
             const defaultYear = localStorage.getItem('default_academic_year');
             const defaultBlock = localStorage.getItem('default_academic_block');
+            const lastSavedBlock = activeUid ? localStorage.getItem('blockify_last_block_' + activeUid) : null;
+            const lastSavedYear = lastSavedBlock ? getYearForBlock(lastSavedBlock) : null;
+            const profileBlockRaw = data.academicBlock || data.defaultBlock || data.selectedBlock || data.currentBlock || null;
+            const profileBlockNorm = profileBlockRaw ? normalizeBlockName(profileBlockRaw) : null;
+            const profileYear = profileBlockNorm ? getYearForBlock(profileBlockNorm) : null;
             const available = getAvailableBlocks();
 
             if (defaultYear && defaultBlock && hasBlockAccess(defaultYear, defaultBlock)) {
                 appState.academicBlock = normalizeBlockName(defaultBlock);
                 appState.academicYear = getYearForBlock(appState.academicBlock);
+            } else if (lastSavedBlock && lastSavedYear && hasBlockAccess(lastSavedYear, lastSavedBlock)) {
+                appState.academicBlock = normalizeBlockName(lastSavedBlock);
+                appState.academicYear = getYearForBlock(appState.academicBlock);
+            } else if (profileBlockNorm && profileYear && hasBlockAccess(profileYear, profileBlockNorm)) {
+                appState.academicBlock = profileBlockNorm;
+                appState.academicYear = profileYear;
             } else if (window.__INITIAL_BLOCK_RESOLVED__ && hasBlockAccess(appState.academicYear, appState.academicBlock)) {
                 appState.academicBlock = normalizeBlockName(appState.academicBlock);
                 appState.academicYear = getYearForBlock(appState.academicBlock);
-            } else if (available.length > 0) {
+            } else if (available.length > 0 && !window.__PROFILE_PLACEHOLDER__) {
                 appState.academicBlock = normalizeBlockName(available[0].block);
                 appState.academicYear = getYearForBlock(appState.academicBlock);
             }
-            window.__INITIAL_BLOCK_RESOLVED__ = true;
+            if (!window.__PROFILE_PLACEHOLDER__ && appState.academicBlock) {
+                window.__INITIAL_BLOCK_RESOLVED__ = true;
+                if (activeUid) {
+                    try { localStorage.setItem('blockify_last_block_' + activeUid, normalizeBlockName(appState.academicBlock)); } catch(e) {}
+                }
+            }
             
             const subT = document.getElementById('drawer-subtitle');
             if(subT) subT.innerText = `${appState.academicYear} Year MBBS • UHS`;
@@ -11015,10 +11041,121 @@ return null;
                 const localCacheKey = 'blockify_offline_userData_' + user.uid;
                 const cachedProfile = localStorage.getItem(localCacheKey);
 
+                const saveCompactProfile = (profileData) => {
+                    try {
+                        const compactCopy = { ...profileData };
+                        if (Array.isArray(compactCopy.aiSessions) && compactCopy.aiSessions.length > 12) {
+                            compactCopy.aiSessions = compactCopy.aiSessions.slice(0, 12);
+                        }
+                        localStorage.setItem(localCacheKey, JSON.stringify(compactCopy));
+                    } catch(e) {
+                        // QuotaExceededError fallback: save minimal boot profile (<1KB) so PWA always boots instantaneously!
+                        try {
+                            localStorage.setItem(localCacheKey, JSON.stringify({
+                                fullName: profileData.fullName || '',
+                                email: profileData.email || '',
+                                role: profileData.role || 'student',
+                                purchasedBlocks: profileData.purchasedBlocks || [],
+                                purchasedPlans: profileData.purchasedPlans || [],
+                                activePlan: profileData.activePlan || null,
+                                plan: profileData.plan || null,
+                                inviteCode: profileData.inviteCode || null,
+                                academicBlock: profileData.academicBlock || appState.academicBlock || null,
+                                academicYear: profileData.academicYear || appState.academicYear || null,
+                                defaultBlock: profileData.defaultBlock || null,
+                                selectedBlock: profileData.selectedBlock || null,
+                                currentBlock: profileData.currentBlock || null,
+                                totalMcqsDone: profileData.totalMcqsDone || 0,
+                                totalCorrect: profileData.totalCorrect || 0,
+                                streak: profileData.streak || 0
+                            }));
+                        } catch(e2) {}
+                    }
+                };
+
+                const finishBootToDashboard = (shouldFetchSyllabus = true) => {
+                    window.__PROFILE_SYNCING__ = false;
+                    window.__PROFILE_PLACEHOLDER__ = false;
+                    hideLoader();
+                    if (typeof window.__dismissBlockifySplash === 'function') window.__dismissBlockifySplash();
+                    if (!window.__SHARED_MCQ_ACTIVE__) switchTab('dashboard');
+                    if (shouldFetchSyllabus) fetchSyllabus();
+                };
+
+                let waitingForFreshCloudProfile = false;
+                let profileRevealedFromCache = false;
                 if (!alreadyInstantBooted) {
                     if (cachedProfile) {
                         try { applyHydratedUserData(JSON.parse(cachedProfile)); } catch(e) {}
+                        profileRevealedFromCache = true;
+                        setTimeout(() => finishBootToDashboard(true), 0);
                     } else {
+                        // Fresh homescreen/PWA launch (no localStorage cache yet):
+                        // 1) Immediately check Firestore IndexedDB cache (0-30ms) so synced profile shows right away!
+                        waitingForFreshCloudProfile = true;
+                        window.__PROFILE_SYNCING__ = true;
+                        window.__PROFILE_PLACEHOLDER__ = true;
+                        try { showLoader("Syncing your account..."); } catch(e) {}
+                        db.collection("users").doc(user.uid).get({ source: 'cache' }).then(cacheSnap => {
+                            if (cacheSnap && cacheSnap.exists && waitingForFreshCloudProfile && !profileRevealedFromCache) {
+                                const cData = cacheSnap.data();
+                                profileRevealedFromCache = true;
+                                waitingForFreshCloudProfile = false;
+                                window.__PROFILE_PLACEHOLDER__ = false;
+                                saveCompactProfile(cData);
+                                applyHydratedUserData(cData);
+                                finishBootToDashboard(true);
+                            }
+                        }).catch(() => {});
+                    }
+                } else {
+                    hideLoader();
+                    if (typeof window.__dismissBlockifySplash === 'function') window.__dismissBlockifySplash();
+                }
+
+                // Live server cloud sync (updates UI silently once resolved; never blocks user for 5-6 seconds)
+                const serverFetch = db.collection("users").doc(user.uid).get({ source: 'server' }).catch(() => db.collection("users").doc(user.uid).get());
+                const fastFallbackTimer = waitingForFreshCloudProfile ? setTimeout(() => {
+                    if (waitingForFreshCloudProfile && !profileRevealedFromCache) {
+                        waitingForFreshCloudProfile = false;
+                        window.__PROFILE_PLACEHOLDER__ = false;
+                        const lastBlock = localStorage.getItem('blockify_last_block_' + user.uid) || localStorage.getItem('default_academic_block');
+                        const inferredName = (user.displayName || (user.email ? user.email.split('@')[0] : 'Doctor'))
+                            .replace(/[._]/g, ' ')
+                            .replace(/\b\w/g, c => c.toUpperCase());
+                        applyHydratedUserData({
+                            fullName: inferredName,
+                            role: "student",
+                            purchasedBlocks: lastBlock ? [lastBlock] : ["ALL"],
+                            academicBlock: lastBlock || undefined
+                        });
+                        finishBootToDashboard(true);
+                    }
+                }, 2500) : null;
+
+                serverFetch.then(docSnap => {
+                    if (fastFallbackTimer) clearTimeout(fastFallbackTimer);
+                    window.__PROFILE_SYNCING__ = false;
+                    window.__PROFILE_PLACEHOLDER__ = false;
+                    if (docSnap && docSnap.exists) {
+                        const cloudData = docSnap.data();
+                        const oldBlock = normalizeBlockName(appState.academicBlock);
+                        const oldYear = normalizeYearName(appState.academicYear);
+
+                        appState.userData = cloudData;
+                        saveCompactProfile(cloudData);
+                        applyHydratedUserData(cloudData);
+
+                        const newBlock = normalizeBlockName(appState.academicBlock);
+                        const newYear = normalizeYearName(appState.academicYear);
+                        if (waitingForFreshCloudProfile) {
+                            waitingForFreshCloudProfile = false;
+                            finishBootToDashboard(true);
+                        } else if (oldBlock !== newBlock || oldYear !== newYear || !APP_DATA.rawSyllabus || APP_DATA.rawSyllabus.length === 0) {
+                            fetchSyllabus();
+                        }
+                    } else if (waitingForFreshCloudProfile) {
+                        waitingForFreshCloudProfile = false;
                         const inferredName = (user.displayName || (user.email ? user.email.split('@')[0] : 'Doctor'))
                             .replace(/[._]/g, ' ')
                             .replace(/\b\w/g, c => c.toUpperCase());
@@ -11027,46 +11164,27 @@ return null;
                             role: "student",
                             purchasedBlocks: ["ALL"]
                         });
-                    }
-                    setTimeout(() => {
-                        hideLoader();
-                        if (!window.__SHARED_MCQ_ACTIVE__) switchTab('dashboard');
-                    }, 0);
-                    setTimeout(() => { fetchSyllabus(); }, 40);
-                } else {
-                    hideLoader();
-                }
-
-                // Non-blocking background cloud sync with 7s timeout guard for iOS PWA stability
-                const cloudFetch = db.collection("users").doc(user.uid).get();
-                const timeoutGuard = new Promise((_, rej) => setTimeout(() => rej(new Error('cloud_sync_timeout')), 7000));
-                Promise.race([cloudFetch, timeoutGuard]).then(docSnap => {
-                    if (docSnap && docSnap.exists) {
-                        const cloudData = docSnap.data();
-                        const oldBlock = normalizeBlockName(appState.academicBlock);
-                        const oldYear = normalizeYearName(appState.academicYear);
-
-                        appState.userData = cloudData;
-                        try {
-                            const compactCopy = { ...cloudData };
-                            if (Array.isArray(compactCopy.aiSessions) && compactCopy.aiSessions.length > 12) {
-                                compactCopy.aiSessions = compactCopy.aiSessions.slice(0, 12);
-                            }
-                            localStorage.setItem(localCacheKey, JSON.stringify(compactCopy));
-                        } catch(e) {}
-
-                        applyHydratedUserData(cloudData);
-
-                        const newBlock = normalizeBlockName(appState.academicBlock);
-                        const newYear = normalizeYearName(appState.academicYear);
-                        if (oldBlock !== newBlock || oldYear !== newYear || !APP_DATA.rawSyllabus || APP_DATA.rawSyllabus.length === 0) {
-                            fetchSyllabus();
-                        }
+                        finishBootToDashboard(true);
                     }
                     try { initRealTimeNotificationsListener(user.uid); } catch(e){}
                     try { evaluateBlock5Promos(); } catch(e){}
                 }).catch(e => {
+                    if (fastFallbackTimer) clearTimeout(fastFallbackTimer);
+                    window.__PROFILE_SYNCING__ = false;
+                    window.__PROFILE_PLACEHOLDER__ = false;
                     console.warn("Using cached profile (PWA fast path):", e.message || e);
+                    if (waitingForFreshCloudProfile) {
+                        waitingForFreshCloudProfile = false;
+                        const inferredName = (user.displayName || (user.email ? user.email.split('@')[0] : 'Doctor'))
+                            .replace(/[._]/g, ' ')
+                            .replace(/\b\w/g, c => c.toUpperCase());
+                        applyHydratedUserData({
+                            fullName: inferredName,
+                            role: "student",
+                            purchasedBlocks: ["ALL"]
+                        });
+                        finishBootToDashboard(true);
+                    }
                 });
 
             } else {
@@ -12395,7 +12513,8 @@ async function fetchGitHubFilesSequentially(baseUrl, maxLetters, progressCb = nu
     let allData = [];
     const letters = Array.from({length: maxLetters}, (_, i) => String.fromCharCode(97 + i));
     const cacheBuster = Date.now();
-    const chunkSize = 2; // Reduced from 4 to 2 to prevent extreme RAM spikes on low-end phones
+    const isBlock8Fetch = (typeof normalizeBlockName === 'function' && typeof appState !== 'undefined' && normalizeBlockName(appState.academicBlock) === 'VIII') || /\/b8(?:[^0-9]|$)/i.test(baseUrl);
+    const chunkSize = isBlock8Fetch ? 4 : 2; // Fast parallel jsDelivr batches for Block VIII
     let loadedCount = 0;
     
     // Capture the block active at start of fetch
@@ -12655,15 +12774,22 @@ return fallback;
 }
 return null;
 }
-// NETWORK: Fresh fetch
-const url = `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/b${bNum}mcqsindex.json?nocache=${Date.now()}`;
+// NETWORK: Fresh fetch (jsDelivr CDN first for Block VIII with raw fallback)
+const indexUrls = (bNum === 8)
+    ? [
+        `https://cdn.jsdelivr.net/gh/pulstyle02-maker/Checkout-page@main/b${bNum}mcqsindex.json`,
+        `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/b${bNum}mcqsindex.json?nocache=${Date.now()}`
+      ]
+    : [`https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/b${bNum}mcqsindex.json?nocache=${Date.now()}`];
 try {
+for (const url of indexUrls) {
 const response = await fetch(url, { cache: 'default' });
 if (response.ok) {
 const data = await response.json();
 MCQ_INDEX_CACHE[bNum] = data;
 cacheFile(indexKey, data);
 return data;
+}
 }
 } catch (e) {
 console.warn("MCQ Index fetch failed for block " + bNum, e);
@@ -13254,6 +13380,12 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                                 `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/block6.json?t=${Date.now()}`,
                                 `./block6.json?t=${Date.now()}`
                               ]
+                            : (currentBlockNorm === 'VIII' || is3rdYear)
+                            ? [
+                                `https://cdn.jsdelivr.net/gh/pulstyle02-maker/Checkout-page@main/${syllabusFile}`,
+                                `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/${syllabusFile}`,
+                                `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/${syllabusFile}?t=${Date.now()}`
+                              ]
                             : [
                                 `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/${syllabusFile}`,
                                 `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/${syllabusFile}?t=${Date.now()}`
@@ -13291,9 +13423,17 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                     }
 
                     if (!hydratedFromCache) {
-                        APP_DATA.rawSyllabus = [];
-                        buildSyllabusTree();
-                        refreshVisibleCurriculumUI();
+                        if (!APP_DATA.rawSyllabus || APP_DATA.rawSyllabus.length === 0) {
+                            refreshVisibleCurriculumUI();
+                            if (navigator.onLine) {
+                                setTimeout(() => {
+                                    if (!APP_DATA.rawSyllabus || APP_DATA.rawSyllabus.length === 0) {
+                                        window.__SYLLABUS_IN_FLIGHT_KEY__ = null;
+                                        fetchSyllabus();
+                                    }
+                                }, 2500);
+                            }
+                        }
                     }
                 } finally {
                     if (window.__SYLLABUS_IN_FLIGHT_KEY__ === flightKey) {
@@ -14002,8 +14142,14 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                 capsulesContainer.innerHTML = '';
                 listContainer.innerHTML = `
                     <div class="text-center text-zinc-500 mt-10 font-medium p-6 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[20px] shadow-sm">
-                        <p class="mb-4">No structured modules setup for ${appState.academicYear} Year, Block ${appState.academicBlock}.</p>
+                        <div class="w-8 h-8 border-2 border-brand-blue border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                        <p class="text-sm font-bold text-zinc-700 dark:text-zinc-200 mb-1">Syncing Block ${appState.academicBlock} syllabus...</p>
+                        <p class="text-[11px] text-zinc-400 mb-4">Loading modules for ${appState.academicYear} Year</p>
+                        <button onclick="window.__SYLLABUS_IN_FLIGHT_KEY__=null; fetchSyllabus();" class="px-4 py-2 bg-zinc-100 dark:bg-zinc-800 rounded-xl text-xs font-bold text-zinc-700 dark:text-zinc-200 card-press">Retry Sync</button>
                     </div>`;
+                if (!window.__SYLLABUS_IN_FLIGHT_PROMISE__ && navigator.onLine) {
+                    setTimeout(() => { if (Object.keys(APP_DATA.modules || {}).length === 0) { window.__SYLLABUS_IN_FLIGHT_KEY__ = null; fetchSyllabus(); } }, 800);
+                }
                 return;
             }
 
@@ -14107,7 +14253,7 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                         <div onclick="goToLOSelection('${safeStr(appState.activeModuleTab)}', '${safeStr(s.name)}')" class="py-4 px-1 border-b border-zinc-200/70 dark:border-white/5 cursor-pointer card-press transition-colors hover:bg-black/[0.015] dark:hover:bg-white/[0.015] flex items-center justify-between group">
                             <div class="flex-1 min-w-0 pr-3">
                                 <h3 class="text-[15px] font-bold text-zinc-900 dark:text-white leading-snug mb-1 truncate group-hover:text-brand-blue transition-colors">${s.name}</h3>
-                                ${appState.mode === 'mcqs' ? `<p class="text-[11.5px] text-zinc-500 dark:text-zinc-400 font-medium">${s.los.length} Objectives • ${s.totalMcqs} MCQs</p>` : `<p class="text-[11.5px] text-zinc-500 dark:text-zinc-400 font-medium">${s.los.length} Total Objectives</p>`}
+                                ${appState.mode === 'mcqs' ? `<p class="text-[11.5px] text-zinc-500 dark:text-zinc-400 font-medium">${s.los.length} Objectives${s.totalMcqs > 0 ? ` • ${s.totalMcqs} MCQs` : ((window.ACTIVE_MCQ_FETCH_PROMISE || !APP_DATA.allMCQs || APP_DATA.allMCQs.length === 0) ? ' • Syncing MCQs...' : '')}</p>` : `<p class="text-[11.5px] text-zinc-500 dark:text-zinc-400 font-medium">${s.los.length} Total Objectives</p>`}
                             </div>
                             <div class="flex items-center gap-3 shrink-0">
                                 ${appState.mode === 'mcqs' ? `<span class="text-[12px] font-mono font-bold text-zinc-400 dark:text-zinc-500">${completionPct}%</span>` : ''}
@@ -16706,17 +16852,24 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
 
                 if (totalSets === 0) {
                     const label = appState.mode === 'mcqs' ? 'MCQs' : 'Vivacards';
+                    const isStillSyncingMcqs = (appState.mode === 'mcqs') && (!!window.ACTIVE_MCQ_FETCH_PROMISE || !APP_DATA.allMCQs || APP_DATA.allMCQs.length === 0);
                     setsContainer.innerHTML = `
                         <div class="col-span-2 p-5 rounded-[20px] bg-zinc-50 dark:bg-black border border-zinc-200 dark:border-zinc-800 text-center">
-                            <i data-lucide="alert-circle" class="w-8 h-8 mx-auto text-zinc-400 mb-2"></i>
-                            <p class="text-sm font-bold text-zinc-600 dark:text-zinc-400">No Questions Found</p>
-                            <p class="text-[10px] text-zinc-500 mt-1">There are currently no ${label} for this selection.</p>
+                            <div class="w-7 h-7 border-2 border-brand-blue border-t-transparent rounded-full animate-spin mx-auto mb-2.5"></div>
+                            <p class="text-sm font-bold text-zinc-700 dark:text-zinc-200">Syncing ${label}...</p>
+                            <p class="text-[10.5px] text-zinc-500 mt-1 mb-3">${isStillSyncingMcqs ? 'Fetching latest questions from fast CDN' : 'Refreshing your question bank for this selection'}</p>
+                            <button onclick="window.ACTIVE_MCQ_FETCH_PROMISE = null; prefetchCurrentBlockMCQs().then(() => { if (appState.currentScreen === 'session_builder') renderSessionBuilder(); });" class="px-4 py-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-xl text-[11px] font-bold text-zinc-800 dark:text-zinc-200 card-press">Reload ${label}</button>
                         </div>`;
-                        
+                    if (isStillSyncingMcqs && !window.ACTIVE_MCQ_FETCH_PROMISE && navigator.onLine) {
+                        window.ACTIVE_MCQ_FETCH_PROMISE = prefetchCurrentBlockMCQs().finally(() => {
+                            window.ACTIVE_MCQ_FETCH_PROMISE = null;
+                            if (appState.currentScreen === 'session_builder') renderSessionBuilder();
+                        });
+                    }
                     if (btnTop) {
                         btnTop.disabled = true;
                         btnTop.className = "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 font-bold py-2.5 px-6 rounded-[14px] transition-all text-sm cursor-not-allowed shadow-sm";
-                        btnTop.innerText = `No ${label}`;
+                        btnTop.innerText = `Loading ${label}...`;
                     }
                 } else {
                     setsContainer.innerHTML = appState.availableSets.filter(s => !s.isMistakes).map(set => {
@@ -18201,6 +18354,10 @@ Return ONLY valid JSON:
             
             appState.academicBlock = block;
             appState.academicYear = getYearForBlock(block);
+            try {
+                const activeUid = (appState.currentUser && appState.currentUser.uid) || localStorage.getItem('blockify_last_uid') || '';
+                if (activeUid) localStorage.setItem('blockify_last_block_' + activeUid, normalizeBlockName(block));
+            } catch(e) {}
             appState.activeModuleTab = null; // Forces module tab to select modules[0] in the new block
             
             // AGGRESSIVE MEMORY WIPE: Free up RAM before loading new block
@@ -28067,7 +28224,7 @@ Respond concisely, clearly, and accurately in 1-3 short paragraphs or clean numb
             const mcqCountBadge = document.getElementById('arena-scope-mcq-count');
 
             if (countLabel) countLabel.innerText = '0 Selected';
-            if (mcqCountBadge) mcqCountBadge.innerText = '0 MCQs';
+            if (mcqCountBadge) mcqCountBadge.innerText = 'Loading...';
             if (!subSelect) return;
 
             if (!modName || !APP_DATA.modules[modName]) {
@@ -28111,7 +28268,7 @@ Respond concisely, clearly, and accurately in 1-3 short paragraphs or clean numb
             if (los.length === 0) {
                 pillsContainer.innerHTML = `<p class="text-[11px] text-zinc-500 p-2 w-full text-center">No objectives listed for this subject.</p>`;
                 if (countLabel) countLabel.innerText = '0 Selected';
-                if (mcqCountBadge) mcqCountBadge.innerText = '0 MCQs';
+                if (mcqCountBadge) mcqCountBadge.innerText = '—';
                 return;
             }
 
@@ -30438,6 +30595,7 @@ ${chunkText.substring(0, 9500)}`;
                 appState.currentUser = { uid: lastUid };
                 applyHydratedUserData(cachedData);
                 hideLoader();
+                if (typeof window.__dismissBlockifySplash === 'function') window.__dismissBlockifySplash();
                 switchTab('dashboard');
                 fetchSyllabus();
             } catch (e) {}
@@ -30446,11 +30604,11 @@ ${chunkText.substring(0, 9500)}`;
         // Cold-boot failsafe: Prevents the global loader from hanging if connection lags
         setTimeout(() => {
             const loader = document.getElementById('global-loader');
-            if (loader && !loader.classList.contains('hidden') && !appState.currentUser && !appState.isForensicsSpecial && !window.__SHARED_MCQ_ACTIVE__) {
+            if (loader && !loader.classList.contains('hidden') && !appState.currentUser && !window.__PROFILE_SYNCING__ && !appState.isForensicsSpecial && !window.__SHARED_MCQ_ACTIVE__) {
                 hideLoader();
                 if (typeof switchTab === 'function') switchTab('login');
             }
-        }, 1200);
+        }, 4500);
 
         window.toggleForensicsTopicSets = function(topicKey) {
             forensicsOpenAccordions[topicKey] = !forensicsOpenAccordions[topicKey];
@@ -31265,7 +31423,7 @@ window.addEventListener('resize', () => {
         }
 
         async function fetchAllBundleFilesFast(bNum, useRawFirst = false, bypassCache = false) {
-            const cdnBase = `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/b${bNum}A`;
+            const cdnBase = `https://cdn.jsdelivr.net/gh/pulstyle02-maker/Checkout-page@main/b${bNum}A`;
             const rawBase = `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/b${bNum}A`;
             const primary = useRawFirst ? rawBase : cdnBase;
             const secondary = useRawFirst ? cdnBase : rawBase;
@@ -31820,7 +31978,7 @@ window.addEventListener('resize', () => {
                         <i data-lucide="${subIcon}" class="w-[18px] h-[18px] text-zinc-500 dark:text-zinc-400 stroke-[1.8px] shrink-0"></i>
                         <div class="flex-1 min-w-0">
                             <h3 class="native-subject-title text-zinc-900 dark:text-white truncate">${s.name}</h3>
-                            ${appState.mode === 'mcqs' ? `<p class="native-subject-sub text-zinc-500 dark:text-zinc-400">${s.los.length} Objectives • ${s.totalMcqs} MCQs${limitedTag}</p>` : `<p class="native-subject-sub text-zinc-500 dark:text-zinc-400">${s.los.length} Objectives${limitedTag}</p>`}
+                            ${appState.mode === 'mcqs' ? `<p class="native-subject-sub text-zinc-500 dark:text-zinc-400">${s.los.length} Objectives${s.totalMcqs > 0 ? ` • ${s.totalMcqs} MCQs` : ((window.ACTIVE_MCQ_FETCH_PROMISE || !APP_DATA.allMCQs || APP_DATA.allMCQs.length === 0) ? ' • Syncing MCQs...' : '')}${limitedTag}</p>` : `<p class="native-subject-sub text-zinc-500 dark:text-zinc-400">${s.los.length} Objectives${limitedTag}</p>`}
                         </div>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
