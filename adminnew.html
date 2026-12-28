@@ -34,6 +34,19 @@
 </head>
 <body class="bg-[#F7F7F8] dark:bg-[#09090B] text-zinc-900 dark:text-white min-h-screen">
 
+    <!-- Live New Subscriber Toast -->
+    <div id="live-sub-toast" class="hidden fixed top-4 right-4 z-[90] max-w-sm bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 rounded-2xl shadow-2xl border border-white/10 p-4 flex items-start gap-3">
+        <div class="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 mt-0.5">
+            <i data-lucide="bell-ring" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold">New Subscriber</p>
+            <p id="live-sub-toast-text" class="text-[11.5px] opacity-85 truncate mt-0.5"></p>
+            <button onclick="switchAdminTab('subscribers'); hideLiveToast();" class="text-[11px] font-bold text-emerald-400 dark:text-emerald-600 mt-1 underline">View subscriber</button>
+        </div>
+        <button onclick="hideLiveToast()" class="text-xs opacity-60 hover:opacity-100">✕</button>
+    </div>
+
     <!-- ================= ADMIN LOGIN ================= -->
     <div id="admin-login-view" class="min-h-screen flex flex-col">
         <div class="bg-[#10b981] dark:bg-[#065f46] text-white px-6 pt-12 pb-16 relative overflow-hidden">
@@ -57,7 +70,7 @@
                     <span class="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full ml-1">Admin</span>
                 </div>
                 <h1 class="text-[28px] font-black tracking-tight leading-tight">Control Portal</h1>
-                <p class="text-[13.5px] text-emerald-50/90 mt-1">Manage users, blocks, plans, ambassadors, payouts, and promos.</p>
+                <p class="text-[13.5px] text-emerald-50/90 mt-1">Manage subscribers, blocks, plans, ambassadors, payouts, and promos.</p>
             </div>
         </div>
 
@@ -102,7 +115,15 @@
                 </div>
 
                 <div class="flex items-center gap-2 shrink-0">
-                    <button onclick="refreshAllAdminData()" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-[11.5px] font-semibold flex items-center gap-1.5 card-press">
+                    <span id="admin-conn-pill" class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-white/20 text-white hidden sm:inline-flex items-center gap-1.5">
+                        <span id="admin-conn-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-200"></span>
+                        <span id="admin-conn-text">Live</span>
+                    </span>
+                    <button onclick="switchAdminTab('subscribers')" class="relative w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center card-press" title="New Subscribers">
+                        <i data-lucide="bell" class="w-4 h-4"></i>
+                        <span id="header-sub-badge" class="hidden absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">0</span>
+                    </button>
+                    <button onclick="refreshAllAdminData(true)" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-[11.5px] font-semibold flex items-center gap-1.5 card-press">
                         <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
                         <span class="hidden sm:inline">Refresh</span>
                     </button>
@@ -118,6 +139,10 @@
             <!-- Navigation Tabs -->
             <div class="max-w-6xl mx-auto mt-3 flex gap-1.5 overflow-x-auto no-scrollbar">
                 <button onclick="switchAdminTab('overview')" id="tab-btn-overview" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-bold bg-white text-emerald-700 whitespace-nowrap">Overview</button>
+                <button onclick="switchAdminTab('subscribers')" id="tab-btn-subscribers" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-white/15 text-white whitespace-nowrap inline-flex items-center gap-1.5">
+                    <span>Subscribers</span>
+                    <span id="tab-sub-badge" class="hidden min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black items-center justify-center">0</span>
+                </button>
                 <button onclick="switchAdminTab('directory')" id="tab-btn-directory" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-white/15 text-white whitespace-nowrap">Directory</button>
                 <button onclick="switchAdminTab('ambassadors')" id="tab-btn-ambassadors" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-white/15 text-white whitespace-nowrap">Ambassadors &amp; Payouts</button>
                 <button onclick="switchAdminTab('promos')" id="tab-btn-promos" class="admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-white/15 text-white whitespace-nowrap">Promo Codes</button>
@@ -127,11 +152,14 @@
 
         <main class="max-w-6xl mx-auto w-full px-4 pt-5 space-y-5">
 
-            <!-- Visible Diagnostic / Permission Alert Banner -->
-            <div id="admin-status-banner" class="hidden rounded-2xl p-4 bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs space-y-1">
+            <!-- Visible Diagnostic / Connection Banner -->
+            <div id="admin-status-banner" class="hidden rounded-2xl p-4 bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="font-bold">Firebase Sync Warning</span>
-                    <button onclick="document.getElementById('admin-status-banner').classList.add('hidden')" class="text-[11px] font-bold underline">Dismiss</button>
+                    <span class="font-bold">Connection / Sync Notice</span>
+                    <div class="flex items-center gap-3">
+                        <button onclick="refreshAllAdminData(true)" class="text-[11px] font-bold underline">Retry Now</button>
+                        <button onclick="document.getElementById('admin-status-banner').classList.add('hidden')" class="text-[11px] font-bold underline">Dismiss</button>
+                    </div>
                 </div>
                 <div id="admin-status-details" class="font-mono text-[11px] break-words"></div>
             </div>
@@ -161,10 +189,10 @@
                     <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-5 space-y-3">
                         <h3 class="text-[14px] font-bold">Quick Actions</h3>
                         <div class="grid grid-cols-2 gap-2.5">
+                            <button onclick="switchAdminTab('subscribers');" class="p-3 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-left text-xs font-bold card-press">View New Subscribers</button>
                             <button onclick="switchAdminTab('directory'); openCreateUserModal();" class="p-3 rounded-xl bg-zinc-100 dark:bg-white/[0.06] text-left text-xs font-bold card-press">+ Create Student</button>
-                            <button onclick="switchAdminTab('ambassadors');" class="p-3 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-left text-xs font-bold card-press">+ Add Ambassador</button>
+                            <button onclick="switchAdminTab('ambassadors');" class="p-3 rounded-xl bg-zinc-100 dark:bg-white/[0.06] text-left text-xs font-bold card-press">+ Bulk Ambassadors</button>
                             <button onclick="switchAdminTab('promos');" class="p-3 rounded-xl bg-zinc-100 dark:bg-white/[0.06] text-left text-xs font-bold card-press">+ Promo Code</button>
-                            <button onclick="switchAdminTab('system');" class="p-3 rounded-xl bg-zinc-100 dark:bg-white/[0.06] text-left text-xs font-bold card-press">Send Notice</button>
                         </div>
                     </div>
 
@@ -173,9 +201,87 @@
                         <div id="overview-tier-breakdown" class="space-y-2 text-xs text-zinc-600 dark:text-zinc-300"></div>
                     </div>
                 </div>
+
+                <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl overflow-hidden">
+                    <div class="px-5 py-3.5 border-b border-black/[0.05] dark:border-white/[0.06] flex items-center justify-between">
+                        <div>
+                            <h3 class="text-[14px] font-bold">Latest Subscribers</h3>
+                            <p class="text-[11px] text-zinc-500">Newest subscriptions first</p>
+                        </div>
+                        <button onclick="switchAdminTab('subscribers')" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:underline">See all &amp; filter →</button>
+                    </div>
+                    <div id="overview-latest-subs" class="divide-y divide-black/[0.05] dark:divide-white/[0.06]"></div>
+                </div>
             </section>
 
-            <!-- ================= TAB 2: DIRECTORY ================= -->
+            <!-- ================= TAB 2: SUBSCRIBERS (NEWEST FIRST + FILTERS + ALERTS) ================= -->
+            <section id="tab-panel-subscribers" class="admin-tab-panel hidden space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-[17px] font-bold">Subscribers &amp; Notifications</h2>
+                        <p class="text-[11.5px] text-zinc-500">Newest subscribers appear at the top automatically. Filter by date, plan, block, promo, or unread status.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="markAllSubscribersRead()" class="px-3.5 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-bold card-press">Mark All Read</button>
+                        <button onclick="resetSubscriberFilters()" class="px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-black text-xs font-bold card-press">Reset Filters</button>
+                    </div>
+                </div>
+
+                <!-- Filters Panel -->
+                <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-4 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+                        <div class="relative lg:col-span-2">
+                            <i data-lucide="search" class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="sub-filter-search" oninput="renderSubscribers()" placeholder="Search name, email, TID, receipt, promo..." class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold outline-none">
+                        </div>
+                        <select id="sub-filter-date" onchange="renderSubscribers()" class="bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                            <option value="all">All Time</option>
+                            <option value="today">Today</option>
+                            <option value="7d">Last 7 Days</option>
+                            <option value="month">This Month</option>
+                            <option value="last_month">Last Month</option>
+                        </select>
+                        <select id="sub-filter-tier" onchange="renderSubscribers()" class="bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                            <option value="all">All Tiers</option>
+                            <option value="ultimate">Ultimate</option>
+                            <option value="plus">Plus</option>
+                            <option value="starter">Starter</option>
+                            <option value="free_trial">Free Trial</option>
+                        </select>
+                        <select id="sub-filter-block" onchange="renderSubscribers()" class="bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                            <option value="all">All Blocks</option>
+                            <option value="1st_II">Block 2</option>
+                            <option value="2nd_IV">Block 4</option>
+                            <option value="2nd_V">Block 5</option>
+                            <option value="2nd_VI">Block 6</option>
+                            <option value="3rd_VII">Block 7</option>
+                            <option value="3rd_VIII">Block 8</option>
+                            <option value="3rd_IX">Block 9</option>
+                            <option value="ALL">Full Access (ALL)</option>
+                        </select>
+                        <select id="sub-filter-promo" onchange="renderSubscribers()" class="bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                            <option value="all">All Promos</option>
+                            <option value="with">With Promo</option>
+                            <option value="none">No Promo</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                        <div class="flex items-center gap-3">
+                            <label class="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
+                                <input type="checkbox" id="sub-filter-unread" onchange="renderSubscribers()" class="accent-emerald-600">
+                                <span>Unread alerts only</span>
+                            </label>
+                            <span id="sub-count-label" class="text-zinc-500 font-semibold">0 subscribers</span>
+                        </div>
+                        <span id="sub-total-rev-label" class="font-bold text-emerald-600 dark:text-emerald-400">Filtered Total: Rs. 0</span>
+                    </div>
+                </div>
+
+                <div id="subscribers-list" class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl divide-y divide-black/[0.05] dark:divide-white/[0.06] overflow-hidden"></div>
+            </section>
+
+            <!-- ================= TAB 3: DIRECTORY ================= -->
             <section id="tab-panel-directory" class="admin-tab-panel hidden space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex flex-1 min-w-[220px] gap-2">
@@ -195,16 +301,16 @@
                     </button>
                 </div>
 
-                <div id="dir-count-label" class="text-[11px] font-semibold text-zinc-500 px-1">0 users</div>
+                <div id="dir-count-label" class="text-[11px] font-semibold text-zinc-500 px-1">0 users • Sorted newest first</div>
                 <div id="dir-list" class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl divide-y divide-black/[0.05] dark:divide-white/[0.06] overflow-hidden"></div>
             </section>
 
-            <!-- ================= TAB 3: AMBASSADORS & PAYOUTS ================= -->
+            <!-- ================= TAB 4: AMBASSADORS & PAYOUTS ================= -->
             <section id="tab-panel-ambassadors" class="admin-tab-panel hidden space-y-5">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2 class="text-[17px] font-bold">Ambassadors &amp; Monthly Shares</h2>
-                        <p class="text-[11.5px] text-zinc-500">Create accounts in one click, inspect block sales, and mark monthly shares delivered.</p>
+                        <p class="text-[11.5px] text-zinc-500">Create single or bulk ambassador accounts in one click, inspect block sales, and mark monthly shares delivered.</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <input type="month" id="amb-month-picker" onchange="syncAndRenderAmbassadors()" class="bg-white dark:bg-[#141416] border border-black/[0.06] dark:border-white/[0.08] rounded-xl px-3 py-2 text-xs font-semibold outline-none">
@@ -212,10 +318,104 @@
                     </div>
                 </div>
 
-                <!-- One-Click Create Ambassador -->
+                <!-- Bulk Ambassador Importer & One-Click Creator -->
                 <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-5 space-y-4">
                     <div class="flex items-center justify-between flex-wrap gap-2">
-                        <h3 class="text-[14px] font-bold">One-Click Ambassador Creator</h3>
+                        <div>
+                            <h3 class="text-[14px] font-bold">Bulk Ambassador Account Creator</h3>
+                            <p class="text-[11px] text-zinc-500">Paste names (one per line, or <code class="font-mono">Name, PROMO, Email</code>) or load existing promo codes, then select one, some, or all to create accounts in one click.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="loadExistingPromosIntoBulk()" class="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold card-press">
+                                Load Existing Promos
+                            </button>
+                            <button type="button" onclick="clearBulkList()" class="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold card-press">Clear</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                        <div class="lg:col-span-7">
+                            <textarea id="bulk-amb-input" rows="4" placeholder="Ayesha Khan&#10;Hamza Ali, HAMZA20&#10;Sara Tariq, SARA15, sara@example.com" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl p-3 text-xs font-mono outline-none resize-y"></textarea>
+                        </div>
+                        <div class="lg:col-span-5 space-y-2.5">
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Default Share</label>
+                                    <select id="bulk-default-mode" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-2.5 py-2 text-xs font-semibold outline-none">
+                                        <option value="percent">% of Sale</option>
+                                        <option value="fixed">Rs. per Block</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Default Rate</label>
+                                    <input type="number" id="bulk-default-rate" value="20" min="1" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold outline-none">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Student Discount %</label>
+                                    <input type="number" id="bulk-default-discount" value="10" min="0" max="100" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold outline-none">
+                                </div>
+                                <div class="flex items-end">
+                                    <button type="button" onclick="parseBulkAmbassadors()" class="w-full h-[36px] bg-zinc-900 dark:bg-white text-white dark:text-black rounded-xl text-xs font-bold card-press">
+                                        Preview List
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Preview Table -->
+                    <div id="bulk-preview-wrap" class="hidden space-y-3 pt-2 border-t border-black/[0.05] dark:border-white/[0.06]">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-3 text-xs">
+                                <label class="inline-flex items-center gap-1.5 font-bold cursor-pointer">
+                                    <input type="checkbox" id="bulk-select-all" onchange="toggleBulkSelectAll(this.checked)" class="accent-emerald-600">
+                                    <span>Select All</span>
+                                </label>
+                                <span id="bulk-selected-count" class="text-zinc-500 font-semibold">0 selected</span>
+                            </div>
+                            <button type="button" id="btn-bulk-create" onclick="createSelectedBulkAmbassadors()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold card-press">
+                                Create Selected Accounts
+                            </button>
+                        </div>
+
+                        <div id="bulk-progress-box" class="hidden text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-xl px-3.5 py-2"></div>
+
+                        <div class="overflow-x-auto rounded-xl border border-black/[0.05] dark:border-white/[0.06]">
+                            <table class="w-full text-left text-xs min-w-[680px]">
+                                <thead class="bg-zinc-50 dark:bg-[#1c1c20] text-[10.5px] uppercase tracking-wider text-zinc-500">
+                                    <tr>
+                                        <th class="py-2.5 px-3 w-10"></th>
+                                        <th class="py-2.5 px-3">Name</th>
+                                        <th class="py-2.5 px-3">Promo Code</th>
+                                        <th class="py-2.5 px-3">Email</th>
+                                        <th class="py-2.5 px-3">Password</th>
+                                        <th class="py-2.5 px-3">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bulk-preview-tbody" class="divide-y divide-black/[0.05] dark:divide-white/[0.06]"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Created Bulk Credentials Output -->
+                    <div id="bulk-results-box" class="hidden p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <p id="bulk-results-title" class="text-xs font-bold text-emerald-700 dark:text-emerald-300">Accounts created — share credentials:</p>
+                            <div class="flex gap-2">
+                                <button type="button" onclick="copyAllBulkCreds()" class="px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-black text-[11px] font-bold card-press">Copy All</button>
+                                <button type="button" onclick="downloadBulkCredsCsv()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold card-press">Download CSV</button>
+                            </div>
+                        </div>
+                        <div id="bulk-results-list" class="space-y-2 max-h-64 overflow-y-auto no-scrollbar"></div>
+                    </div>
+                </div>
+
+                <!-- Single One-Click Create Ambassador -->
+                <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-5 space-y-4">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <h3 class="text-[14px] font-bold">Quick Single Ambassador Creator</h3>
                         <span class="text-[11px] text-zinc-400">Your admin session stays logged in</span>
                     </div>
 
@@ -259,7 +459,7 @@
                         </div>
                         <div class="flex gap-2">
                             <button type="button" onclick="copyAmbCreds()" class="px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-black text-xs font-bold card-press">Copy Details</button>
-                            <a id="amb-wa-btn" href="#" target="_blank" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold card-press">WhatsApp</a>
+                            <a id="amb-wa-btn" href="#" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold card-press">WhatsApp</a>
                         </div>
                     </div>
                 </div>
@@ -268,7 +468,7 @@
                 <div id="admin-amb-list" class="space-y-3"></div>
             </section>
 
-            <!-- ================= TAB 4: PROMO CODES ================= -->
+            <!-- ================= TAB 5: PROMO CODES ================= -->
             <section id="tab-panel-promos" class="admin-tab-panel hidden space-y-5">
                 <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-5">
                     <h3 class="text-[14px] font-bold mb-3">Add Promo Code</h3>
@@ -292,7 +492,7 @@
                 <div id="admin-promo-list" class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl divide-y divide-black/[0.05] dark:divide-white/[0.06] overflow-hidden"></div>
             </section>
 
-            <!-- ================= TAB 5: NOTICES & SYSTEM ================= -->
+            <!-- ================= TAB 6: NOTICES & SYSTEM ================= -->
             <section id="tab-panel-system" class="admin-tab-panel hidden space-y-5">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl p-5 space-y-3">
@@ -323,6 +523,7 @@
                             <h3 class="text-[14px] font-bold">Signed-In Admin Diagnostics</h3>
                             <p class="text-zinc-500">Email: <span id="diag-email" class="font-mono font-semibold text-zinc-900 dark:text-white"></span></p>
                             <p class="text-zinc-500 break-all">UID: <span id="diag-uid" class="font-mono font-semibold text-zinc-900 dark:text-white"></span></p>
+                            <p class="text-zinc-500">Network: <span id="diag-net" class="font-semibold text-emerald-600 dark:text-emerald-400">Online</span></p>
                         </div>
                     </div>
                 </div>
@@ -367,7 +568,7 @@
                         <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Subscription Plan</label>
                         <select id="um-tier" onchange="toggleTrialOptionsUI()" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
                             <option value="ultimate">Ultimate (Rs. 1,500)</option>
-                            <option value="plus">Plus (Rs. 1,200)</option>
+                            <option value="plus">Plus (Rs. 1,300)</option>
                             <option value="starter">Starter (Rs. 1,000)</option>
                             <option value="free_trial">24h Free Trial</option>
                         </select>
@@ -420,6 +621,48 @@
         </div>
     </div>
 
+    <!-- ================= MODAL: EDIT AMBASSADOR ================= -->
+    <div id="edit-amb-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white dark:bg-[#141416] border border-black/[0.08] dark:border-white/10 rounded-2xl overflow-hidden">
+            <div class="p-4 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+                <h3 class="text-sm font-bold">Edit Ambassador</h3>
+                <button onclick="document.getElementById('edit-amb-modal').classList.add('hidden')" class="text-xs font-bold text-zinc-400 hover:text-zinc-900 dark:hover:text-white px-2 py-1">Close</button>
+            </div>
+            <form onsubmit="saveEditAmbassador(event)" class="p-4 space-y-3.5">
+                <input type="hidden" id="ea-uid">
+                <div>
+                    <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Full Name</label>
+                    <input type="text" id="ea-name" required class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                </div>
+                <div>
+                    <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Promo Code</label>
+                    <input type="text" id="ea-promo" required class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Share Mode</label>
+                        <select id="ea-mode" class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-semibold outline-none">
+                            <option value="percent">% of Sale</option>
+                            <option value="fixed">Rs. per Block</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[10.5px] font-semibold text-zinc-500 block mb-1">Share Value</label>
+                        <input type="number" id="ea-rate" min="1" required class="w-full bg-zinc-100 dark:bg-[#1c1c20] border border-black/[0.06] dark:border-white/10 rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                    </div>
+                </div>
+                <label class="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                    <input type="checkbox" id="ea-active" class="accent-emerald-600">
+                    <span>Active (uncheck to pause ambassador)</span>
+                </label>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="sendAmbResetPw()" class="px-3.5 py-2.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold">Reset PW</button>
+                    <button type="submit" id="ea-save-btn" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold card-press">Save &amp; Sync</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- ================= MODAL: AMBASSADOR PAYOUT HISTORY ================= -->
     <div id="amb-history-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="w-full max-w-lg bg-white dark:bg-[#141416] border border-black/[0.08] dark:border-white/10 rounded-2xl max-h-[85vh] flex flex-col overflow-hidden">
@@ -435,8 +678,7 @@
     </div>
 
     <script>
-        // Put your exact admin Gmail(s) here (lowercase)
-        const ADMIN_EMAIL_ALLOWLIST = ['your_admin_email@gmail.com'];
+        const ADMIN_EMAIL_ALLOWLIST = ['modmedicalis@gmail.com', 'your_admin_email@gmail.com'];
 
         firebase.initializeApp({
             apiKey: "AIzaSyC5NkowybsLrQnTyuFrm2VTTHE2R2yNddA",
@@ -448,6 +690,13 @@
         });
         const auth = firebase.auth();
         const db = firebase.firestore();
+        try {
+            db.settings({
+                experimentalForceLongPolling: true,
+                useFetchStreams: false,
+                merge: true
+            });
+        } catch (_) {}
 
         const BLOCK_GROUPS = [
             {
@@ -491,6 +740,29 @@
             'XIII': '5th_XIII', '13': '5th_XIII', 'XIV': '5th_XIV', '14': '5th_XIV', 'XV': '5th_XV', '15': '5th_XV'
         };
 
+        let allUsers = [];
+        let allPromos = [];
+        let allAmbassadors = [];
+        let allManualSales = [];
+        let allPayoutsMap = {};
+        let allSubNotifications = [];
+        let bulkCandidates = [];
+        let bulkCreatedCreds = [];
+        let lastAmbCredsMessage = '';
+        let unsubSubNotifs = null;
+        let hasLoadedInitialSubNotifs = false;
+        let toastTimer = null;
+
+        const READ_STORAGE_KEY = 'blockify_admin_read_subs_v1';
+        function getReadSubIds() {
+            try { return new Set(JSON.parse(localStorage.getItem(READ_STORAGE_KEY) || '[]')); }
+            catch (_) { return new Set(); }
+        }
+        function saveReadSubIds(set) {
+            try { localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(Array.from(set).slice(-500))); }
+            catch (_) {}
+        }
+
         function toArraySafe(val) {
             if (Array.isArray(val)) return val.map(v => String(v || '').trim()).filter(Boolean);
             if (typeof val === 'string') return val.split(',').map(v => v.trim()).filter(Boolean);
@@ -511,15 +783,36 @@
             return s;
         }
 
-        let allUsers = [];
-        let allPromos = [];
-        let allAmbassadors = [];
-        let allManualSales = [];
-        let allPayoutsMap = {};
-        let lastAmbCredsMessage = '';
+        function parseTimestampMs(val) {
+            if (!val) return 0;
+            if (typeof val === 'number') return val;
+            if (typeof val.toMillis === 'function') return val.toMillis();
+            if (typeof val.toDate === 'function') return val.toDate().getTime();
+            if (typeof val.seconds === 'number') return val.seconds * 1000;
+            const parsed = Date.parse(val);
+            return Number.isNaN(parsed) ? 0 : parsed;
+        }
+
+        function formatDateTimePkt(val) {
+            const ms = parseTimestampMs(val);
+            if (!ms) return 'Unknown date';
+            try {
+                return new Date(ms).toLocaleString('en-PK', {
+                    timeZone: 'Asia/Karachi',
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true
+                });
+            } catch (_) {
+                return new Date(ms).toLocaleString();
+            }
+        }
 
         function escHtml(s) {
-            return String(s || '').replace(/[&<>'"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[c]));
+            return String(s == null ? '' : s).replace(/[&<>'"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[c]));
         }
 
         function getSecondaryAuth() {
@@ -529,17 +822,13 @@
         }
 
         function getAmbassadorPortalUrl() {
-            try { return new URL('ambassador.html', window.location.href).href; }
-            catch (e) { return 'ambassador.html'; }
+            try { return new URL('blockify-ambassador.html', window.location.href).href; }
+            catch (_) { return 'blockify-ambassador.html'; }
         }
 
         function normalizeMonthKey(ts) {
-            let d = new Date();
-            if (ts && typeof ts.toMillis === 'function') d = new Date(ts.toMillis());
-            else if (typeof ts === 'number' || typeof ts === 'string') {
-                const p = new Date(ts);
-                if (!isNaN(p.getTime())) d = p;
-            }
+            const ms = parseTimestampMs(ts) || Date.now();
+            const d = new Date(ms);
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
         }
 
@@ -558,6 +847,129 @@
             return `Block ${map[m[1]] || m[1].toUpperCase()}`;
         }
 
+        function isOfflineError(err) {
+            const code = String(err?.code || '').toLowerCase();
+            const msg = String(err?.message || '').toLowerCase();
+            return code === 'unavailable' || code === 'deadline-exceeded' || msg.includes('offline') || msg.includes('unavailable') || msg.includes('network');
+        }
+
+        function setConnStatus(online) {
+            const dot = document.getElementById('admin-conn-dot');
+            const text = document.getElementById('admin-conn-text');
+            const diagNet = document.getElementById('diag-net');
+            if (dot) dot.className = online ? 'w-1.5 h-1.5 rounded-full bg-emerald-200' : 'w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse';
+            if (text) text.textContent = online ? 'Live' : 'Reconnecting';
+            if (diagNet) {
+                diagNet.textContent = online ? 'Online' : 'Offline / Reconnecting';
+                diagNet.className = online ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'font-semibold text-amber-600 dark:text-amber-400';
+            }
+        }
+
+        const FIRESTORE_REST_BASE = 'https://firestore.googleapis.com/v1/projects/modqbank/databases/(default)/documents';
+
+        function decodeFirestoreValue(val) {
+            if (!val || typeof val !== 'object') return null;
+            if ('nullValue' in val) return null;
+            if ('booleanValue' in val) return Boolean(val.booleanValue);
+            if ('integerValue' in val) return Number(val.integerValue);
+            if ('doubleValue' in val) return Number(val.doubleValue);
+            if ('stringValue' in val) return String(val.stringValue);
+            if ('timestampValue' in val) return val.timestampValue;
+            if ('arrayValue' in val) {
+                const values = val.arrayValue && Array.isArray(val.arrayValue.values) ? val.arrayValue.values : [];
+                return values.map(decodeFirestoreValue);
+            }
+            if ('mapValue' in val) {
+                const fields = val.mapValue && val.mapValue.fields ? val.mapValue.fields : {};
+                const obj = {};
+                Object.keys(fields).forEach(k => { obj[k] = decodeFirestoreValue(fields[k]); });
+                return obj;
+            }
+            return null;
+        }
+
+        function decodeFirestoreDoc(doc) {
+            const name = String(doc.name || '');
+            const id = name.split('/').pop() || '';
+            const fields = doc.fields || {};
+            const dataObj = {};
+            Object.keys(fields).forEach(k => { dataObj[k] = decodeFirestoreValue(fields[k]); });
+            return { id, exists: true, data: () => dataObj };
+        }
+
+        async function fetchFirestoreRest(path, isDoc = false) {
+            const token = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+            const headers = token ? { 'Authorization': 'Bearer ' + token } : {};
+            if (isDoc) {
+                const res = await fetch(`${FIRESTORE_REST_BASE}/${path}`, { headers });
+                if (res.status === 404) return { id: path.split('/').pop(), exists: false, data: () => ({}) };
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const json = await res.json();
+                return decodeFirestoreDoc(json);
+            }
+            const docs = [];
+            let pageToken = '';
+            do {
+                const qs = pageToken ? `?pageSize=300&pageToken=${encodeURIComponent(pageToken)}` : '?pageSize=300';
+                const res = await fetch(`${FIRESTORE_REST_BASE}/${path}${qs}`, { headers });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const json = await res.json();
+                if (Array.isArray(json.documents)) {
+                    json.documents.forEach(d => docs.push(decodeFirestoreDoc(d)));
+                }
+                pageToken = json.nextPageToken || '';
+            } while (pageToken && docs.length < 3000);
+            return {
+                docs,
+                empty: docs.length === 0,
+                size: docs.length,
+                forEach: (cb) => docs.forEach(cb)
+            };
+        }
+
+        let enableNetPromise = null;
+        function ensureFirestoreNetwork() {
+            if (!enableNetPromise) {
+                enableNetPromise = db.enableNetwork().catch(() => {}).finally(() => {
+                    setTimeout(() => { enableNetPromise = null; }, 1500);
+                });
+            }
+            return enableNetPromise;
+        }
+
+        async function safeFirestoreGet(queryOrRef, isDoc = false, maxAttempts = 2, restPath = '') {
+            let lastErr = null;
+            if (restPath) {
+                try {
+                    const restRes = await fetchFirestoreRest(restPath, isDoc);
+                    setConnStatus(true);
+                    return restRes;
+                } catch (restErr) {
+                    lastErr = restErr;
+                }
+            }
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                try {
+                    const res = await queryOrRef.get();
+                    setConnStatus(true);
+                    return res;
+                } catch (err) {
+                    lastErr = err;
+                    if (!isOfflineError(err)) break;
+                    setConnStatus(false);
+                    if (attempt < maxAttempts) {
+                        await ensureFirestoreNetwork();
+                        await new Promise(r => setTimeout(r, 350));
+                    }
+                }
+            }
+            try {
+                const cached = await queryOrRef.get({ source: 'cache' });
+                if (isDoc ? cached.exists : !cached.empty) return cached;
+            } catch (_) {}
+            throw lastErr;
+        }
+
         function showAppBannerErrors(errors) {
             const banner = document.getElementById('admin-status-banner');
             const details = document.getElementById('admin-status-details');
@@ -571,6 +983,20 @@
                 errors.map(e => `<div>• ${escHtml(e)}</div>`).join('');
             banner.classList.remove('hidden');
         }
+
+        function showLiveToast(text) {
+            const toast = document.getElementById('live-sub-toast');
+            const txt = document.getElementById('live-sub-toast-text');
+            if (!toast || !txt) return;
+            txt.textContent = text;
+            toast.classList.remove('hidden');
+            lucide.createIcons();
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(hideLiveToast, 7000);
+        }
+        window.hideLiveToast = function() {
+            document.getElementById('live-sub-toast')?.classList.add('hidden');
+        };
 
         function initTheme() {
             const saved = localStorage.getItem('app-theme') || 'light';
@@ -588,13 +1014,21 @@
             lucide.createIcons();
         };
 
+        window.addEventListener('online', () => {
+            setConnStatus(true);
+            if (auth.currentUser) window.refreshAllAdminData(true);
+        });
+        window.addEventListener('offline', () => {
+            setConnStatus(false);
+        });
+
         document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const errEl = document.getElementById('admin-login-err');
             const btn = document.getElementById('admin-login-btn');
             errEl.classList.add('hidden');
             btn.disabled = true;
-            btn.innerText = 'Signing in...';
+            btn.textContent = 'Signing in...';
 
             let email = document.getElementById('admin-login-email').value.trim();
             if (!email.includes('@')) email += '@mod.admin';
@@ -602,22 +1036,53 @@
 
             try {
                 await auth.signInWithEmailAndPassword(email, pass);
+                document.getElementById('admin-login-pass').value = '';
             } catch (err) {
-                errEl.innerText = err.message || 'Sign in failed.';
+                errEl.textContent = err.message || 'Sign in failed.';
                 errEl.classList.remove('hidden');
             } finally {
                 btn.disabled = false;
-                btn.innerText = 'Sign In to Admin';
+                btn.textContent = 'Sign In to Admin';
             }
         });
 
-        window.logoutAdmin = async function() { await auth.signOut(); };
+        window.logoutAdmin = async function() {
+            if (unsubSubNotifs) { unsubSubNotifs(); unsubSubNotifs = null; }
+            hasLoadedInitialSubNotifs = false;
+            await auth.signOut();
+        };
+
+        function attachSubscriberNotificationsListener() {
+            if (unsubSubNotifs) { unsubSubNotifs(); unsubSubNotifs = null; }
+            unsubSubNotifs = db.collection('subscriptionNotifications').onSnapshot(snap => {
+                const list = [];
+                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                list.sort((a, b) => parseTimestampMs(b.createdAt) - parseTimestampMs(a.createdAt));
+
+                if (hasLoadedInitialSubNotifs && list.length > allSubNotifications.length) {
+                    const prevIds = new Set(allSubNotifications.map(x => x.id));
+                    const newest = list.find(x => !prevIds.has(x.id));
+                    if (newest) {
+                        showLiveToast(`${newest.studentName || 'Student'} • ${newest.plan || ''} (Rs. ${Number(newest.amountPaid || 0).toLocaleString()})`);
+                    }
+                }
+                hasLoadedInitialSubNotifs = true;
+                allSubNotifications = list;
+                setConnStatus(true);
+                renderSubscribers();
+                renderOverview();
+            }, err => {
+                if (isOfflineError(err)) setConnStatus(false);
+            });
+        }
 
         auth.onAuthStateChanged(async (user) => {
             const loginV = document.getElementById('admin-login-view');
             const appV = document.getElementById('admin-app-view');
 
             if (!user) {
+                if (unsubSubNotifs) { unsubSubNotifs(); unsubSubNotifs = null; }
+                hasLoadedInitialSubNotifs = false;
                 loginV.classList.remove('hidden');
                 appV.classList.add('hidden');
                 appV.classList.remove('flex');
@@ -626,9 +1091,10 @@
             }
 
             try {
+                
                 const uRef = db.collection('users').doc(user.uid);
                 let uDoc = null;
-                try { uDoc = await uRef.get(); } catch (e) {}
+                try { uDoc = await safeFirestoreGet(uRef, true, 2, `users/${user.uid}`); } catch (_) {}
 
                 const emailLower = String(user.email || '').trim().toLowerCase();
                 const isAllowlisted = ADMIN_EMAIL_ALLOWLIST.map(e => e.toLowerCase()).includes(emailLower);
@@ -636,7 +1102,7 @@
 
                 if (!isAllowlisted && role !== 'master' && role !== 'admin') {
                     const errEl = document.getElementById('admin-login-err');
-                    errEl.innerText = `Access denied for ${user.email || user.uid} (UID: ${user.uid}, Firestore role: ${role || 'missing'}). Add this email to ADMIN_EMAIL_ALLOWLIST or set role: "master" in Firestore.`;
+                    errEl.textContent = `Access denied for ${user.email || user.uid}. Set role: "master" in Firestore or add this email to ADMIN_EMAIL_ALLOWLIST.`;
                     errEl.classList.remove('hidden');
                     await auth.signOut();
                     return;
@@ -650,13 +1116,12 @@
                             role: 'master',
                             purchasedBlocks: ['ALL']
                         }, { merge: true });
-                        uDoc = await uRef.get();
-                    } catch (e) {}
+                    } catch (_) {}
                 }
 
-                document.getElementById('admin-user-label').innerText = (uDoc && uDoc.exists && uDoc.data().fullName) || user.email;
-                document.getElementById('diag-email').innerText = user.email || '—';
-                document.getElementById('diag-uid').innerText = user.uid || '—';
+                document.getElementById('admin-user-label').textContent = (uDoc && uDoc.exists && uDoc.data().fullName) || user.email;
+                document.getElementById('diag-email').textContent = user.email || '—';
+                document.getElementById('diag-uid').textContent = user.uid || '—';
 
                 loginV.classList.add('hidden');
                 appV.classList.remove('hidden');
@@ -665,10 +1130,11 @@
                 const picker = document.getElementById('amb-month-picker');
                 if (picker && !picker.value) picker.value = normalizeMonthKey(Date.now());
 
-                await refreshAllAdminData();
+                attachSubscriberNotificationsListener();
+                await refreshAllAdminData(false);
             } catch (err) {
                 const errEl = document.getElementById('admin-login-err');
-                errEl.innerText = 'Error: ' + err.message;
+                errEl.textContent = 'Error: ' + (err.message || 'Connection issue.');
                 errEl.classList.remove('hidden');
             }
         });
@@ -679,44 +1145,61 @@
             if (target) target.classList.remove('hidden');
 
             document.querySelectorAll('.admin-tab-btn').forEach(b => {
-                b.className = 'admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-white/15 text-white whitespace-nowrap';
+                b.className = 'admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-semibold bg-white/15 text-white whitespace-nowrap inline-flex items-center gap-1.5';
             });
             const activeBtn = document.getElementById(`tab-btn-${tab}`);
             if (activeBtn) {
-                activeBtn.className = 'admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-bold bg-white text-emerald-700 whitespace-nowrap';
+                activeBtn.className = 'admin-tab-btn px-3.5 py-1.5 rounded-full text-[12px] font-bold bg-white text-emerald-700 whitespace-nowrap inline-flex items-center gap-1.5';
             }
 
             if (tab === 'ambassadors') syncAndRenderAmbassadors();
+            if (tab === 'subscribers') renderSubscribers();
             lucide.createIcons();
         };
 
-        window.refreshAllAdminData = async function() {
+        window.refreshAllAdminData = async function(forceEnableNet = false) {
+            if (forceEnableNet) {
+                await ensureFirestoreNetwork();
+            }
             const errors = [];
-            const safeRun = async (label, promise) => {
-                try { return await promise; }
+            const safeRun = async (label, queryOrRef, isDoc = false, restPath = '') => {
+                try { return await safeFirestoreGet(queryOrRef, isDoc, 2, restPath); }
                 catch (err) { errors.push(`${label}: ${err.code || ''} ${err.message}`); return null; }
             };
 
-            const [uSnap, pSnap, aSnap, sSnap, paySnap, gSnap, aiDoc] = await Promise.all([
-                safeRun('users', db.collection('users').get()),
-                safeRun('promoCodes', db.collection('promoCodes').get()),
-                safeRun('ambassadors', db.collection('ambassadors').get()),
-                safeRun('ambassador_sales', db.collection('ambassador_sales').get()),
-                safeRun('ambassador_payouts', db.collection('ambassador_payouts').get()),
-                safeRun('global_notifications', db.collection('global_notifications').orderBy('createdAt', 'desc').limit(15).get()),
-                safeRun('system_config', db.collection('system_config').doc('ai').get())
+            const [uSnap, pSnap, aSnap, nSnap] = await Promise.all([
+                safeRun('users', db.collection('users'), false, 'users'),
+                safeRun('promoCodes', db.collection('promoCodes'), false, 'promoCodes'),
+                safeRun('ambassadors', db.collection('ambassadors'), false, 'ambassadors'),
+                safeRun('subscriptionNotifications', db.collection('subscriptionNotifications'), false, 'subscriptionNotifications')
+            ]);
+            const [sSnap, paySnap, gSnap, aiDoc] = await Promise.all([
+                safeRun('ambassador_sales', db.collection('ambassador_sales'), false, 'ambassador_sales'),
+                safeRun('ambassador_payouts', db.collection('ambassador_payouts'), false, 'ambassador_payouts'),
+                safeRun('global_notifications', db.collection('global_notifications').orderBy('createdAt', 'desc').limit(15), false, 'global_notifications'),
+                safeRun('system_config', db.collection('system_config').doc('ai'), true, 'system_config/ai')
             ]);
 
-            if (uSnap) { allUsers = []; uSnap.forEach(d => allUsers.push({ uid: d.id, ...d.data() })); }
+            if (uSnap) {
+                allUsers = [];
+                uSnap.forEach(d => allUsers.push({ uid: d.id, ...d.data() }));
+                allUsers.sort((a, b) => parseTimestampMs(b.createdAt) - parseTimestampMs(a.createdAt));
+            }
             if (pSnap) { allPromos = []; pSnap.forEach(d => allPromos.push({ id: d.id, ...d.data() })); }
             if (aSnap) { allAmbassadors = []; aSnap.forEach(d => allAmbassadors.push({ uid: d.id, ...d.data() })); }
             if (sSnap) { allManualSales = []; sSnap.forEach(d => allManualSales.push({ id: d.id, ...d.data() })); }
             if (paySnap) { allPayoutsMap = {}; paySnap.forEach(d => { allPayoutsMap[d.id] = { id: d.id, ...d.data() }; }); }
+            if (nSnap) {
+                allSubNotifications = [];
+                nSnap.forEach(d => allSubNotifications.push({ id: d.id, ...d.data() }));
+                allSubNotifications.sort((a, b) => parseTimestampMs(b.createdAt) - parseTimestampMs(a.createdAt));
+            }
 
             if (aiDoc && aiDoc.exists && aiDoc.data().gemini_key) {
                 document.getElementById('sys-ai-key').value = aiDoc.data().gemini_key;
             }
 
+            try { renderSubscribers(); } catch (e) { errors.push('subscribers render: ' + e.message); }
             try { renderOverview(); } catch (e) { errors.push('overview render: ' + e.message); }
             try { renderDirectory(); } catch (e) { errors.push('directory render: ' + e.message); }
             try { await syncAndRenderAmbassadors(); } catch (e) { errors.push('ambassadors render: ' + e.message); }
@@ -725,6 +1208,196 @@
 
             showAppBannerErrors(errors);
             lucide.createIcons();
+        };
+
+        // ================= UNIFIED SUBSCRIBERS FEED (NEWEST FIRST + FILTERS) =================
+        function getMergedSubscribers() {
+            const readIds = getReadSubIds();
+            const merged = [];
+            const seenUids = new Set();
+
+            allSubNotifications.forEach(n => {
+                const uid = n.uid || '';
+                const matchedUser = uid ? allUsers.find(u => u.uid === uid) : null;
+                if (uid) seenUids.add(uid);
+                const blocks = matchedUser ? toArraySafe(matchedUser.purchasedBlocks || matchedUser.blocks) : [];
+                merged.push({
+                    itemId: `notif_${n.id}`,
+                    notifId: n.id,
+                    uid: uid || (matchedUser ? matchedUser.uid : ''),
+                    name: n.studentName || (matchedUser && (matchedUser.fullName || matchedUser.name)) || 'Student',
+                    email: n.studentEmail || (matchedUser && matchedUser.email) || '',
+                    plan: n.plan || blocks.map(prettifyBlock).join(', ') || 'Blockify Plan',
+                    tier: String(n.tier || (matchedUser && matchedUser.subscriptionTier) || 'ultimate').toLowerCase(),
+                    blocks: blocks,
+                    amountPaid: Number(n.amountPaid ?? (matchedUser && (matchedUser.amountPaid || matchedUser.amount)) ?? 0),
+                    promoUsed: (n.promoApplied && n.promoApplied !== 'None') ? n.promoApplied : ((matchedUser && (matchedUser.promoUsed || matchedUser.promoCode)) || ''),
+                    tid: n.transactionId || (matchedUser && matchedUser.transactionId) || '',
+                    receiptId: n.receiptId || n.id || '',
+                    createdAtMs: parseTimestampMs(n.createdAt) || parseTimestampMs(matchedUser?.createdAt),
+                    isRead: Boolean(n.readByAdmin) || readIds.has(`notif_${n.id}`),
+                    isNotification: true
+                });
+            });
+
+            allUsers.forEach(u => {
+                const role = u.role || 'student';
+                if (role === 'master' || role === 'admin' || role === 'ambassador') return;
+                if (seenUids.has(u.uid)) return;
+                const blocks = toArraySafe(u.purchasedBlocks || u.blocks);
+                const promo = (u.promoUsed && u.promoUsed !== 'None') ? u.promoUsed : (u.promoCode || '');
+                merged.push({
+                    itemId: `user_${u.uid}`,
+                    notifId: '',
+                    uid: u.uid,
+                    name: u.fullName || u.name || 'Student',
+                    email: u.email || '',
+                    plan: blocks.length ? blocks.map(prettifyBlock).join(', ') : 'No blocks yet',
+                    tier: String(u.subscriptionTier || 'ultimate').toLowerCase(),
+                    blocks: blocks,
+                    amountPaid: Number(u.amountPaid || u.amount || 0),
+                    promoUsed: promo,
+                    tid: u.transactionId || '',
+                    receiptId: '',
+                    createdAtMs: parseTimestampMs(u.createdAt),
+                    isRead: readIds.has(`user_${u.uid}`),
+                    isNotification: false
+                });
+            });
+
+            merged.sort((a, b) => b.createdAtMs - a.createdAtMs);
+            return merged;
+        }
+
+        function updateSubUnreadBadges(unreadCount) {
+            const hb = document.getElementById('header-sub-badge');
+            const tb = document.getElementById('tab-sub-badge');
+            if (hb) {
+                hb.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+                hb.classList.toggle('hidden', unreadCount <= 0);
+            }
+            if (tb) {
+                tb.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+                tb.classList.toggle('hidden', unreadCount <= 0);
+                tb.classList.toggle('inline-flex', unreadCount > 0);
+            }
+        }
+
+        window.markSubRead = function(itemId, notifId) {
+            const readIds = getReadSubIds();
+            readIds.add(itemId);
+            saveReadSubIds(readIds);
+            if (notifId) {
+                db.collection('subscriptionNotifications').doc(notifId).update({ readByAdmin: true }).catch(() => {});
+            }
+            renderSubscribers();
+            renderOverview();
+        };
+
+        window.markAllSubscribersRead = function() {
+            const readIds = getReadSubIds();
+            getMergedSubscribers().forEach(s => {
+                readIds.add(s.itemId);
+                if (s.notifId && !s.isRead) {
+                    db.collection('subscriptionNotifications').doc(s.notifId).update({ readByAdmin: true }).catch(() => {});
+                }
+            });
+            saveReadSubIds(readIds);
+            renderSubscribers();
+            renderOverview();
+        };
+
+        window.resetSubscriberFilters = function() {
+            document.getElementById('sub-filter-search').value = '';
+            document.getElementById('sub-filter-date').value = 'all';
+            document.getElementById('sub-filter-tier').value = 'all';
+            document.getElementById('sub-filter-block').value = 'all';
+            document.getElementById('sub-filter-promo').value = 'all';
+            document.getElementById('sub-filter-unread').checked = false;
+            renderSubscribers();
+        };
+
+        window.renderSubscribers = function() {
+            const allSubs = getMergedSubscribers();
+            const unreadCount = allSubs.filter(s => !s.isRead).length;
+            updateSubUnreadBadges(unreadCount);
+
+            const q = (document.getElementById('sub-filter-search')?.value || '').toLowerCase().trim();
+            const dateF = document.getElementById('sub-filter-date')?.value || 'all';
+            const tierF = document.getElementById('sub-filter-tier')?.value || 'all';
+            const blockF = document.getElementById('sub-filter-block')?.value || 'all';
+            const promoF = document.getElementById('sub-filter-promo')?.value || 'all';
+            const unreadOnly = Boolean(document.getElementById('sub-filter-unread')?.checked);
+
+            const now = new Date();
+            const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+            const sevenDaysAgo = now.getTime() - (7 * 86400000);
+            const curMonthKey = normalizeMonthKey(now.getTime());
+            const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+            const lastMonthKey = normalizeMonthKey(prevMonthDate.getTime());
+
+            const filtered = allSubs.filter(s => {
+                if (unreadOnly && s.isRead) return false;
+                if (tierF !== 'all') {
+                    const normTier = s.tier === 'trial' ? 'free_trial' : s.tier;
+                    if (normTier !== tierF) return false;
+                }
+                if (blockF !== 'all') {
+                    const normBlocks = s.blocks.map(normalizeToStandardBlockId);
+                    if (!normBlocks.includes(blockF) && !s.plan.toUpperCase().includes(prettifyBlock(blockF).toUpperCase())) return false;
+                }
+                if (promoF === 'with' && !s.promoUsed) return false;
+                if (promoF === 'none' && s.promoUsed) return false;
+
+                if (dateF !== 'all') {
+                    if (!s.createdAtMs) return false;
+                    if (dateF === 'today' && s.createdAtMs < startOfToday) return false;
+                    if (dateF === '7d' && s.createdAtMs < sevenDaysAgo) return false;
+                    if (dateF === 'month' && normalizeMonthKey(s.createdAtMs) !== curMonthKey) return false;
+                    if (dateF === 'last_month' && normalizeMonthKey(s.createdAtMs) !== lastMonthKey) return false;
+                }
+
+                if (q) {
+                    const hay = `${s.name} ${s.email} ${s.tid} ${s.receiptId} ${s.promoUsed} ${s.plan} ${s.blocks.join(' ')}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            });
+
+            const totalRev = filtered.reduce((acc, s) => acc + (s.amountPaid || 0), 0);
+            document.getElementById('sub-count-label').textContent = `${filtered.length} subscriber${filtered.length === 1 ? '' : 's'}`;
+            document.getElementById('sub-total-rev-label').textContent = `Filtered Total: Rs. ${Math.round(totalRev).toLocaleString()}`;
+
+            const box = document.getElementById('subscribers-list');
+            if (filtered.length === 0) {
+                box.innerHTML = `<div class="p-8 text-center text-xs text-zinc-400">No subscribers match these filters.</div>`;
+                return;
+            }
+
+            box.innerHTML = filtered.slice(0, 250).map(s => {
+                const unreadCls = !s.isRead ? 'bg-emerald-500/[0.04]' : '';
+                const newDot = !s.isRead ? `<span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Unread"></span>` : '';
+                return `
+                    <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${unreadCls}">
+                        <div class="min-w-0 space-y-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                ${newDot}
+                                <span class="text-[13.5px] font-bold truncate">${escHtml(s.name)}</span>
+                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">${escHtml(s.tier)}</span>
+                                ${s.promoUsed ? `<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300">${escHtml(s.promoUsed)}</span>` : ''}
+                                ${!s.isRead ? `<span class="text-[9.5px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-500 text-white">New</span>` : ''}
+                            </div>
+                            <p class="text-[11.5px] text-zinc-600 dark:text-zinc-300 truncate">${escHtml(s.email)} • <strong>${escHtml(s.plan)}</strong></p>
+                            <p class="text-[11px] font-mono text-zinc-400 truncate">${escHtml(formatDateTimePkt(s.createdAtMs))}${s.tid ? ' • TID: ' + escHtml(s.tid) : ''}${s.receiptId ? ' • ' + escHtml(s.receiptId) : ''}</p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                            <span class="text-sm font-black text-emerald-600 dark:text-emerald-400 mr-1">Rs. ${Math.round(s.amountPaid).toLocaleString()}</span>
+                            ${!s.isRead ? `<button onclick="markSubRead('${escHtml(s.itemId)}', '${escHtml(s.notifId)}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold card-press">Mark Read</button>` : ''}
+                            ${s.uid ? `<button onclick="openEditUserModal('${escHtml(s.uid)}')" class="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-[11px] font-semibold card-press">Edit</button>` : ''}
+                            ${s.uid ? `<button onclick="sendPersonalNotice('${escHtml(s.uid)}', '${escHtml(s.name)}')" class="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-[11px] font-semibold card-press">Notify</button>` : ''}
+                        </div>
+                    </div>`;
+            }).join('');
         };
 
         function renderOverview() {
@@ -736,10 +1409,10 @@
                 if (p.monthKey === curMonth && p.status !== 'delivered') pendingMonth += Number(p.earnedAmount || 0);
             });
 
-            document.getElementById('kpi-total-users').innerText = allUsers.length;
-            document.getElementById('kpi-total-rev').innerText = 'Rs. ' + Math.round(totalRev).toLocaleString();
-            document.getElementById('kpi-total-ambs').innerText = allAmbassadors.length;
-            document.getElementById('kpi-pending-payouts').innerText = 'Rs. ' + Math.round(pendingMonth).toLocaleString();
+            document.getElementById('kpi-total-users').textContent = allUsers.length;
+            document.getElementById('kpi-total-rev').textContent = 'Rs. ' + Math.round(totalRev).toLocaleString();
+            document.getElementById('kpi-total-ambs').textContent = allAmbassadors.length;
+            document.getElementById('kpi-pending-payouts').textContent = 'Rs. ' + Math.round(pendingMonth).toLocaleString();
 
             const tiers = { ultimate: 0, plus: 0, starter: 0, free_trial: 0 };
             students.forEach(u => {
@@ -756,6 +1429,25 @@
                 <div class="flex justify-between py-1 border-b border-black/[0.05] dark:border-white/[0.06]"><span>Starter</span><strong>${tiers.starter}</strong></div>
                 <div class="flex justify-between py-1"><span>1-Day Free Trial</span><strong>${tiers.free_trial}</strong></div>
             `;
+
+            const latest = getMergedSubscribers().slice(0, 6);
+            const latestBox = document.getElementById('overview-latest-subs');
+            if (latestBox) {
+                latestBox.innerHTML = latest.length === 0
+                    ? `<div class="p-6 text-center text-xs text-zinc-400">No subscribers yet.</div>`
+                    : latest.map(s => `
+                        <div class="px-5 py-3 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    ${!s.isRead ? `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>` : ''}
+                                    <span class="text-xs font-bold truncate">${escHtml(s.name)}</span>
+                                    <span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">${escHtml(s.tier)}</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-500 truncate mt-0.5">${escHtml(s.plan)} • ${escHtml(formatDateTimePkt(s.createdAtMs))}</p>
+                            </div>
+                            <span class="text-xs font-bold shrink-0">Rs. ${Math.round(s.amountPaid).toLocaleString()}</span>
+                        </div>`).join('');
+            }
         }
 
         window.renderDirectory = function() {
@@ -768,8 +1460,9 @@
                 const hay = `${u.fullName || u.name || ''} ${u.email || ''} ${u.promoUsed || u.promoCode || ''} ${blocksArr.join(' ')}`.toLowerCase();
                 return hay.includes(q);
             });
+            list.sort((a, b) => parseTimestampMs(b.createdAt) - parseTimestampMs(a.createdAt));
 
-            document.getElementById('dir-count-label').innerText = `${list.length} user${list.length === 1 ? '' : 's'}`;
+            document.getElementById('dir-count-label').textContent = `${list.length} user${list.length === 1 ? '' : 's'} • Sorted newest first`;
             const box = document.getElementById('dir-list');
 
             if (list.length === 0) {
@@ -861,12 +1554,12 @@
             if (tier === 'free_trial') {
                 box.classList.remove('hidden');
                 if (existingExpiry) {
-                    const ms = typeof existingExpiry === 'number' ? existingExpiry : Date.parse(existingExpiry);
-                    const active = !isNaN(ms) && ms > Date.now();
-                    statusText.innerText = active ? `Active until ${new Date(ms).toLocaleString()}` : 'Trial expired — check to grant fresh 24h';
+                    const ms = parseTimestampMs(existingExpiry);
+                    const active = ms > Date.now();
+                    statusText.textContent = active ? `Active until ${new Date(ms).toLocaleString()}` : 'Trial expired — check to grant fresh 24h';
                     resetCb.checked = !active;
                 } else {
-                    statusText.innerText = 'Grants 24 hours from save';
+                    statusText.textContent = 'Grants 24 hours from save';
                     resetCb.checked = true;
                 }
             } else {
@@ -875,7 +1568,7 @@
         };
 
         window.openCreateUserModal = function() {
-            document.getElementById('user-modal-title').innerText = 'Create Student Account';
+            document.getElementById('user-modal-title').textContent = 'Create Student Account';
             document.getElementById('um-uid').value = '';
             document.getElementById('um-name').value = '';
             document.getElementById('um-email').value = '';
@@ -895,7 +1588,7 @@
         window.openEditUserModal = function(uid) {
             const u = allUsers.find(x => x.uid === uid);
             if (!u) return;
-            document.getElementById('user-modal-title').innerText = `Edit ${u.fullName || u.name || 'User'}`;
+            document.getElementById('user-modal-title').textContent = `Edit ${u.fullName || u.name || 'User'}`;
             document.getElementById('um-uid').value = uid;
             document.getElementById('um-name').value = u.fullName || u.name || '';
             document.getElementById('um-email').value = u.email || '';
@@ -941,7 +1634,7 @@
             ));
 
             btn.disabled = true;
-            btn.innerText = 'Saving...';
+            btn.textContent = 'Saving...';
 
             try {
                 const payload = { fullName, role, subscriptionTier: tier, purchasedBlocks, promoUsed, amountPaid };
@@ -974,7 +1667,7 @@
                 alert('Error: ' + err.message);
             } finally {
                 btn.disabled = false;
-                btn.innerText = 'Save Changes';
+                btn.textContent = 'Save Changes';
             }
         };
 
@@ -995,7 +1688,302 @@
             await refreshAllAdminData();
         };
 
-        // ================= AMBASSADORS & PAYOUTS =================
+        // ================= BULK AMBASSADOR IMPORTER =================
+        function makeAutoPromo(name) {
+            const base = String(name || 'AMB').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 8) || 'PARTNER';
+            const taken = new Set(allAmbassadors.map(a => String(a.promoCode || '').toUpperCase()).concat(allPromos.map(p => String(p.code || '').toUpperCase())));
+            let candidate = `${base}20`;
+            let n = 1;
+            while (taken.has(candidate)) {
+                candidate = `${base}${20 + n}`;
+                n++;
+            }
+            return candidate;
+        }
+
+        function makeAutoEmail(name) {
+            const slug = String(name || 'partner').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14) || 'partner';
+            return `${slug}.${Math.floor(100 + Math.random() * 899)}@blockify.amb`;
+        }
+
+        function makeAutoPassword(promo) {
+            const rand = Math.floor(1000 + Math.random() * 8999);
+            return `BLK-${rand}-${String(promo || 'AMB').slice(0, 3).toUpperCase()}`;
+        }
+
+        window.clearBulkList = function() {
+            document.getElementById('bulk-amb-input').value = '';
+            bulkCandidates = [];
+            document.getElementById('bulk-preview-wrap').classList.add('hidden');
+            document.getElementById('bulk-results-box').classList.add('hidden');
+        };
+
+        window.parseBulkAmbassadors = function() {
+            const raw = (document.getElementById('bulk-amb-input').value || '').trim();
+            if (!raw) {
+                alert('Paste at least one ambassador name (one per line) or click "Load Existing Promos".');
+                return;
+            }
+            const existingPromos = new Set(allAmbassadors.map(a => String(a.promoCode || '').trim().toUpperCase()));
+            const existingEmails = new Set(allAmbassadors.map(a => String(a.email || '').trim().toLowerCase()));
+
+            const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            bulkCandidates = lines.map((line, idx) => {
+                const parts = line.split(/[,\t|]/).map(p => p.trim());
+                const fullName = parts[0] || `Ambassador ${idx + 1}`;
+                const promoCode = (parts[1] ? parts[1].toUpperCase().replace(/\s+/g, '') : makeAutoPromo(fullName));
+                const email = (parts[2] && parts[2].includes('@')) ? parts[2].toLowerCase() : makeAutoEmail(fullName);
+                const password = (parts[3] && parts[3].length >= 6) ? parts[3] : makeAutoPassword(promoCode);
+                const exists = existingPromos.has(promoCode) || existingEmails.has(email);
+                return {
+                    id: `row_${idx}_${Date.now()}`,
+                    selected: !exists,
+                    fullName,
+                    promoCode,
+                    email,
+                    password,
+                    exists
+                };
+            });
+            renderBulkPreviewTable();
+        };
+
+        window.loadExistingPromosIntoBulk = function() {
+            const existingAmbCodes = new Set(allAmbassadors.map(a => String(a.promoCode || '').trim().toUpperCase()));
+            const candidates = [];
+            allPromos.forEach((p, idx) => {
+                const code = String(p.code || p.promoCode || '').trim().toUpperCase();
+                if (!code) return;
+                const fullName = p.ambassadorName || p.ambassador || code;
+                const exists = existingAmbCodes.has(code);
+                candidates.push({
+                    id: `promo_${idx}_${Date.now()}`,
+                    selected: !exists,
+                    fullName,
+                    promoCode: code,
+                    email: makeAutoEmail(fullName),
+                    password: makeAutoPassword(code),
+                    exists
+                });
+            });
+            if (candidates.length === 0) {
+                alert('No promo codes found in Firestore yet.');
+                return;
+            }
+            bulkCandidates = candidates;
+            renderBulkPreviewTable();
+        };
+
+        function renderBulkPreviewTable() {
+            const wrap = document.getElementById('bulk-preview-wrap');
+            const tbody = document.getElementById('bulk-preview-tbody');
+            wrap.classList.remove('hidden');
+
+            tbody.innerHTML = bulkCandidates.map((c, i) => `
+                <tr class="${c.exists ? 'opacity-60' : ''}">
+                    <td class="py-2 px-3">
+                        <input type="checkbox" ${c.selected ? 'checked' : ''} onchange="toggleBulkRow(${i}, this.checked)" class="accent-emerald-600">
+                    </td>
+                    <td class="py-2 px-3">
+                        <input type="text" value="${escHtml(c.fullName)}" oninput="bulkCandidates[${i}].fullName=this.value.trim()" class="w-full min-w-[120px] bg-zinc-100 dark:bg-[#1c1c20] rounded-lg px-2 py-1 text-xs font-semibold outline-none">
+                    </td>
+                    <td class="py-2 px-3">
+                        <input type="text" value="${escHtml(c.promoCode)}" oninput="bulkCandidates[${i}].promoCode=this.value.trim().toUpperCase()" class="w-full min-w-[95px] bg-zinc-100 dark:bg-[#1c1c20] rounded-lg px-2 py-1 text-xs font-mono font-bold uppercase outline-none">
+                    </td>
+                    <td class="py-2 px-3">
+                        <input type="email" value="${escHtml(c.email)}" oninput="bulkCandidates[${i}].email=this.value.trim()" class="w-full min-w-[175px] bg-zinc-100 dark:bg-[#1c1c20] rounded-lg px-2 py-1 text-xs font-mono outline-none">
+                    </td>
+                    <td class="py-2 px-3">
+                        <input type="text" value="${escHtml(c.password)}" oninput="bulkCandidates[${i}].password=this.value.trim()" class="w-full min-w-[120px] bg-zinc-100 dark:bg-[#1c1c20] rounded-lg px-2 py-1 text-xs font-mono outline-none">
+                    </td>
+                    <td class="py-2 px-3 whitespace-nowrap">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${c.exists ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}">${c.exists ? 'Exists' : 'New'}</span>
+                    </td>
+                </tr>`).join('');
+
+            updateBulkSelectedCount();
+        }
+
+        window.toggleBulkRow = function(idx, checked) {
+            if (bulkCandidates[idx]) bulkCandidates[idx].selected = checked;
+            updateBulkSelectedCount();
+        };
+
+        window.toggleBulkSelectAll = function(checked) {
+            bulkCandidates.forEach(c => { c.selected = checked; });
+            renderBulkPreviewTable();
+        };
+
+        function updateBulkSelectedCount() {
+            const count = bulkCandidates.filter(c => c.selected).length;
+            document.getElementById('bulk-selected-count').textContent = `${count} selected`;
+            const selectAll = document.getElementById('bulk-select-all');
+            if (selectAll) selectAll.checked = bulkCandidates.length > 0 && count === bulkCandidates.length;
+        }
+
+        async function provisionAmbassadorAccount({ fullName, promoCode, email, password, mode, rate, discountPct }) {
+            const secAuth = getSecondaryAuth();
+            const cred = await secAuth.createUserWithEmailAndPassword(email, password);
+            const uid = cred.user.uid;
+            await secAuth.signOut();
+
+            await db.collection('users').doc(uid).set({
+                fullName, email, role: 'ambassador', promoCode, commissionMode: mode, commissionValue: rate, active: true, createdAt: Date.now()
+            });
+
+            await db.collection('ambassadors').doc(uid).set({
+                uid, fullName, email, promoCode, commissionMode: mode, commissionValue: rate, active: true, createdAt: Date.now()
+            });
+
+            const existingPromo = await db.collection('promoCodes').where('code', '==', promoCode).limit(1).get();
+            const promoData = {
+                code: promoCode,
+                type: 'ambassador',
+                discountPercent: discountPct,
+                discountPct: discountPct,
+                commissionPct: mode === 'percent' ? rate : 0,
+                ambassadorUid: uid,
+                ambassadorName: fullName,
+                active: true,
+                usageCount: 0,
+                totalEarnings: 0
+            };
+            if (existingPromo.empty) {
+                await db.collection('promoCodes').add({ ...promoData, createdAt: Date.now() });
+            } else {
+                const firstDoc = existingPromo.docs[0];
+                await db.collection('promoCodes').doc(firstDoc.id).set({
+                    ambassadorUid: uid,
+                    ambassadorName: fullName,
+                    type: 'ambassador',
+                    commissionPct: mode === 'percent' ? rate : 0,
+                    discountPct: firstDoc.data().discountPct ?? firstDoc.data().discountPercent ?? discountPct,
+                    discountPercent: firstDoc.data().discountPercent ?? firstDoc.data().discountPct ?? discountPct,
+                    active: true
+                }, { merge: true });
+            }
+
+            const curMonth = normalizeMonthKey(Date.now());
+            await db.collection('ambassador_payouts').doc(`${uid}_${curMonth}`).set({
+                ambassadorUid: uid,
+                ambassadorName: fullName,
+                promoCode,
+                monthKey: curMonth,
+                monthLabel: formatMonthLabel(curMonth),
+                totalSalesCount: 0,
+                totalRevenue: 0,
+                earnedAmount: 0,
+                blockBreakdown: {},
+                status: 'pending',
+                deliveredAt: null,
+                note: '',
+                updatedAt: Date.now()
+            }, { merge: true });
+
+            return { uid, fullName, promoCode, email, password, mode, rate };
+        }
+
+        window.createSelectedBulkAmbassadors = async function() {
+            const selected = bulkCandidates.filter(c => c.selected);
+            if (selected.length === 0) {
+                alert('Select at least one ambassador first.');
+                return;
+            }
+            const btn = document.getElementById('btn-bulk-create');
+            const prog = document.getElementById('bulk-progress-box');
+            const mode = document.getElementById('bulk-default-mode').value;
+            const rate = parseFloat(document.getElementById('bulk-default-rate').value) || 20;
+            const discountPct = parseFloat(document.getElementById('bulk-default-discount').value) || 10;
+
+            btn.disabled = true;
+            prog.classList.remove('hidden');
+            bulkCreatedCreds = [];
+            const failures = [];
+
+            for (let i = 0; i < selected.length; i++) {
+                const c = selected[i];
+                prog.textContent = `Creating ${i + 1} of ${selected.length}: ${c.fullName}...`;
+                try {
+                    const created = await provisionAmbassadorAccount({
+                        fullName: c.fullName,
+                        promoCode: c.promoCode,
+                        email: c.email,
+                        password: c.password,
+                        mode,
+                        rate,
+                        discountPct
+                    });
+                    bulkCreatedCreds.push(created);
+                    c.exists = true;
+                    c.selected = false;
+                } catch (err) {
+                    failures.push(`${c.fullName} (${err.code || err.message})`);
+                }
+            }
+
+            btn.disabled = false;
+            prog.textContent = `Done: ${bulkCreatedCreds.length} created${failures.length ? `, ${failures.length} skipped (${failures.join('; ')})` : ''}.`;
+            renderBulkPreviewTable();
+            renderBulkResults();
+            await refreshAllAdminData();
+        };
+
+        function renderBulkResults() {
+            const box = document.getElementById('bulk-results-box');
+            const list = document.getElementById('bulk-results-list');
+            const title = document.getElementById('bulk-results-title');
+            if (bulkCreatedCreds.length === 0) { box.classList.add('hidden'); return; }
+
+            const portalUrl = getAmbassadorPortalUrl();
+            title.textContent = `${bulkCreatedCreds.length} Ambassador Account${bulkCreatedCreds.length === 1 ? '' : 's'} Created — Share Credentials:`;
+            list.innerHTML = bulkCreatedCreds.map((c, idx) => {
+                const msg = `Blockify Ambassador Portal\nLink: ${portalUrl}\nName: ${c.fullName}\nEmail: ${c.email}\nPassword: ${c.password}\nPromo Code: ${c.promoCode}`;
+                return `
+                    <div class="p-3 rounded-xl bg-white/80 dark:bg-[#141416] flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <span class="font-bold block">${escHtml(c.fullName)} (${escHtml(c.promoCode)})</span>
+                            <span class="font-mono text-[11px] text-zinc-600 dark:text-zinc-300 select-all">${escHtml(c.email)} | ${escHtml(c.password)}</span>
+                        </div>
+                        <div class="flex gap-1.5 shrink-0">
+                            <button type="button" onclick="copySingleBulkCred(${idx})" class="px-2.5 py-1 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-black text-[11px] font-bold">Copy</button>
+                            <a href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">WhatsApp</a>
+                        </div>
+                    </div>`;
+            }).join('');
+            box.classList.remove('hidden');
+        }
+
+        window.copySingleBulkCred = function(idx) {
+            const c = bulkCreatedCreds[idx];
+            if (!c) return;
+            const msg = `Blockify Ambassador Portal\nLink: ${getAmbassadorPortalUrl()}\nName: ${c.fullName}\nEmail: ${c.email}\nPassword: ${c.password}\nPromo Code: ${c.promoCode}`;
+            navigator.clipboard.writeText(msg).then(() => alert(`Copied credentials for ${c.fullName}`));
+        };
+
+        window.copyAllBulkCreds = function() {
+            const portalUrl = getAmbassadorPortalUrl();
+            const text = bulkCreatedCreds.map(c =>
+                `${c.fullName} (${c.promoCode})\nLink: ${portalUrl}\nEmail: ${c.email}\nPassword: ${c.password}`
+            ).join('\n\n---\n\n');
+            navigator.clipboard.writeText(text).then(() => alert('All credentials copied!'));
+        };
+
+        window.downloadBulkCredsCsv = function() {
+            const portalUrl = getAmbassadorPortalUrl();
+            const header = ['Name', 'Promo Code', 'Email', 'Password', 'Portal URL'];
+            const rows = bulkCreatedCreds.map(c => [c.fullName, c.promoCode, c.email, c.password, portalUrl]
+                .map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+            const csv = [header.join(','), ...rows].join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `blockify-ambassadors-${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        };
+
+        // ================= SINGLE AMBASSADOR CREATOR & EDITOR =================
         window.createAmbassadorOneClick = async function(e) {
             e.preventDefault();
             const btn = document.getElementById('btn-create-amb');
@@ -1007,58 +1995,18 @@
             const rate = parseFloat(document.getElementById('new-amb-rate').value) || 20;
 
             if (!fullName || !promoCode) return;
-            if (!email) {
-                const slug = fullName.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'partner';
-                email = `${slug}.${Math.floor(100 + Math.random() * 899)}@blockify.amb`;
-            }
-            if (!password) {
-                password = `BLK-${Math.floor(1000 + Math.random() * 8999)}-${promoCode.slice(0, 3)}`;
-            }
+            if (!email) email = makeAutoEmail(fullName);
+            if (!password) password = makeAutoPassword(promoCode);
 
             btn.disabled = true;
-            btn.innerText = 'Creating...';
+            btn.textContent = 'Creating...';
 
             try {
-                const secAuth = getSecondaryAuth();
-                const cred = await secAuth.createUserWithEmailAndPassword(email, password);
-                const uid = cred.user.uid;
-                await secAuth.signOut();
-
-                await db.collection('users').doc(uid).set({
-                    fullName, email, role: 'ambassador', promoCode, createdAt: Date.now()
-                });
-
-                await db.collection('ambassadors').doc(uid).set({
-                    uid, fullName, email, promoCode, commissionMode: mode, commissionValue: rate, active: true, createdAt: Date.now()
-                });
-
-                const existingPromo = await db.collection('promoCodes').where('code', '==', promoCode).limit(1).get();
-                if (existingPromo.empty) {
-                    await db.collection('promoCodes').add({
-                        code: promoCode, discountPercent: 10, ambassadorUid: uid, ambassadorName: fullName, active: true, createdAt: Date.now()
-                    });
-                }
-
-                const curMonth = normalizeMonthKey(Date.now());
-                await db.collection('ambassador_payouts').doc(`${uid}_${curMonth}`).set({
-                    ambassadorUid: uid,
-                    ambassadorName: fullName,
-                    promoCode,
-                    monthKey: curMonth,
-                    monthLabel: formatMonthLabel(curMonth),
-                    totalSalesCount: 0,
-                    totalRevenue: 0,
-                    earnedAmount: 0,
-                    blockBreakdown: {},
-                    status: 'pending',
-                    deliveredAt: null,
-                    note: '',
-                    updatedAt: Date.now()
-                });
+                await provisionAmbassadorAccount({ fullName, promoCode, email, password, mode, rate, discountPct: 10 });
 
                 const portalUrl = getAmbassadorPortalUrl();
                 lastAmbCredsMessage = `Blockify Ambassador Portal\nLink: ${portalUrl}\nEmail: ${email}\nPassword: ${password}\nPromo Code: ${promoCode}`;
-                document.getElementById('amb-creds-preview').innerText = `Email: ${email}  |  Pass: ${password}  |  Code: ${promoCode}`;
+                document.getElementById('amb-creds-preview').textContent = `Email: ${email}  |  Pass: ${password}  |  Code: ${promoCode}`;
                 document.getElementById('amb-wa-btn').href = `https://wa.me/?text=${encodeURIComponent(lastAmbCredsMessage)}`;
                 document.getElementById('amb-creds-box').classList.remove('hidden');
 
@@ -1069,7 +2017,7 @@
                 alert('Error creating ambassador: ' + err.message);
             } finally {
                 btn.disabled = false;
-                btn.innerText = 'Create Account';
+                btn.textContent = 'Create Account';
             }
         };
 
@@ -1078,13 +2026,73 @@
             navigator.clipboard.writeText(lastAmbCredsMessage).then(() => alert('Credentials copied!'));
         };
 
+        window.openEditAmbModal = function(uid) {
+            const amb = allAmbassadors.find(a => a.uid === uid);
+            if (!amb) return;
+            document.getElementById('ea-uid').value = uid;
+            document.getElementById('ea-name').value = amb.fullName || '';
+            document.getElementById('ea-promo').value = amb.promoCode || '';
+            document.getElementById('ea-mode').value = amb.commissionMode || 'percent';
+            document.getElementById('ea-rate').value = amb.commissionValue || 20;
+            document.getElementById('ea-active').checked = amb.active !== false;
+            document.getElementById('edit-amb-modal').classList.remove('hidden');
+        };
+
+        window.saveEditAmbassador = async function(e) {
+            e.preventDefault();
+            const btn = document.getElementById('ea-save-btn');
+            const uid = document.getElementById('ea-uid').value;
+            const fullName = document.getElementById('ea-name').value.trim();
+            const promoCode = document.getElementById('ea-promo').value.trim().toUpperCase();
+            const commissionMode = document.getElementById('ea-mode').value;
+            const commissionValue = parseFloat(document.getElementById('ea-rate').value) || 20;
+            const active = document.getElementById('ea-active').checked;
+
+            btn.disabled = true;
+            btn.textContent = 'Saving...';
+            try {
+                await db.collection('ambassadors').doc(uid).set({ fullName, promoCode, commissionMode, commissionValue, active }, { merge: true });
+                await db.collection('users').doc(uid).set({ fullName, promoCode, commissionMode, commissionValue, active }, { merge: true });
+
+                const pSnap = await db.collection('promoCodes').where('ambassadorUid', '==', uid).get();
+                pSnap.forEach(d => {
+                    db.collection('promoCodes').doc(d.id).set({
+                        code: promoCode,
+                        ambassadorName: fullName,
+                        commissionPct: commissionMode === 'percent' ? commissionValue : 0,
+                        active
+                    }, { merge: true }).catch(() => {});
+                });
+
+                document.getElementById('edit-amb-modal').classList.add('hidden');
+                await refreshAllAdminData();
+            } catch (err) {
+                alert('Error updating ambassador: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Save & Sync';
+            }
+        };
+
+        window.sendAmbResetPw = async function() {
+            const uid = document.getElementById('ea-uid').value;
+            const amb = allAmbassadors.find(a => a.uid === uid);
+            if (!amb?.email) return;
+            try {
+                await auth.sendPasswordResetEmail(amb.email);
+                alert(`Password reset link sent to ${amb.email}`);
+            } catch (err) {
+                alert('Could not send reset email: ' + err.message);
+            }
+        };
+
         window.syncAndRenderAmbassadors = async function() {
             const listEl = document.getElementById('admin-amb-list');
             if (!listEl) return;
 
             const selectedMonth = document.getElementById('amb-month-picker')?.value || normalizeMonthKey(Date.now());
             if (allAmbassadors.length === 0) {
-                listEl.innerHTML = `<div class="p-8 text-center text-xs text-zinc-400 bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl">No ambassadors yet. Use the form above to add one in one click.</div>`;
+                listEl.innerHTML = `<div class="p-8 text-center text-xs text-zinc-400 bg-white dark:bg-[#141416] border border-black/[0.05] dark:border-white/[0.06] rounded-2xl">No ambassadors yet. Use the bulk or single creator above to add them in one click.</div>`;
                 return;
             }
 
@@ -1101,7 +2109,7 @@
                     if (stPromo === code && st.role !== 'ambassador' && st.role !== 'master' && st.role !== 'admin') {
                         const mKey = normalizeMonthKey(st.createdAt);
                         if (!monthlyMap[mKey]) monthlyMap[mKey] = { count: 0, revenue: 0, earned: 0, blockBreakdown: {} };
-                        const tierDefault = st.subscriptionTier === 'starter' ? 1000 : st.subscriptionTier === 'plus' ? 1200 : 1500;
+                        const tierDefault = st.subscriptionTier === 'starter' ? 1000 : st.subscriptionTier === 'plus' ? 1300 : 1500;
                         const paid = Number(st.amountPaid || st.amount || tierDefault);
                         const rawBlks = toArraySafe(st.purchasedBlocks || st.blocks);
                         const blocks = rawBlks.length > 0 ? rawBlks.map(prettifyBlock) : ['Block'];
@@ -1178,12 +2186,14 @@
                                 <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${paid ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}">
                                     ${paid ? 'Delivered' : 'Pending'}
                                 </span>
+                                ${amb.active === false ? `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-zinc-200 dark:bg-zinc-800 text-zinc-500">Paused</span>` : ''}
                             </div>
                             <p class="text-[11.5px] text-zinc-500">${escHtml(amb.email)} • ${formatMonthLabel(selectedMonth)}: <strong>Rs. ${Math.round(cur.earnedAmount || 0).toLocaleString()}</strong> (${cur.totalSalesCount || 0} sales)</p>
                             <p class="text-[11px] text-zinc-400 truncate">${escHtml(blkText)}</p>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button onclick="openEditAmbModal('${escHtml(amb.uid)}')" class="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold card-press">Edit</button>
                             <button onclick="addManualSale('${escHtml(amb.uid)}', '${escHtml(code)}', '${escHtml(selectedMonth)}')" class="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold card-press">+ Sale</button>
                             <button onclick="openAmbHistory('${escHtml(amb.uid)}', '${escHtml(amb.fullName)}')" class="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold card-press">History</button>
                             ${paid
@@ -1203,7 +2213,7 @@
                     docsToSync.slice(i, i + 400).forEach(it => {
                         batch.set(db.collection('ambassador_payouts').doc(it.docId), it.docData, { merge: true });
                     });
-                    await batch.commit().catch(e => console.warn('Payout sync error:', e));
+                    await batch.commit().catch(() => {});
                 }
             }
         };
@@ -1234,8 +2244,14 @@
             if (isNaN(comm) || comm <= 0) return;
 
             const newSale = {
-                ambassadorUid: ambUid, promoCode: code, blockLabel: blockLabel.trim(),
-                commissionEarned: comm, amountPaid: comm * 5, monthKey, createdAt: Date.now()
+                ambassadorUid: ambUid,
+                promoCode: code,
+                blockLabel: blockLabel.trim(),
+                commissionEarned: comm,
+                amountPaid: comm * 5,
+                monthKey,
+                source: 'manual',
+                createdAt: Date.now()
             };
             const ref = await db.collection('ambassador_sales').add(newSale);
             allManualSales.push({ id: ref.id, ...newSale });
@@ -1243,17 +2259,19 @@
         };
 
         window.openAmbHistory = async function(ambUid, name) {
-            document.getElementById('amb-hist-title').innerText = `${name} — Payout History`;
+            document.getElementById('amb-hist-title').textContent = `${name} — Payout History`;
             const body = document.getElementById('amb-hist-body');
             body.innerHTML = '<p class="text-xs text-zinc-500">Loading...</p>';
             document.getElementById('amb-history-modal').classList.remove('hidden');
 
-            const snap = await db.collection('ambassador_payouts').where('ambassadorUid', '==', ambUid).get();
+            const snapAll = await safeFirestoreGet(db.collection('ambassador_payouts'), false, 2, 'ambassador_payouts');
+            const snap = [];
+            snapAll.forEach(d => { if ((d.data().ambassadorUid || '') === ambUid) snap.push(d); });
             const rows = [];
             snap.forEach(d => rows.push(d.data()));
             rows.sort((a, b) => String(b.monthKey || '').localeCompare(String(a.monthKey || '')));
 
-            document.getElementById('amb-hist-sub').innerText = `${rows.length} monthly records`;
+            document.getElementById('amb-hist-sub').textContent = `${rows.length} monthly records`;
             body.innerHTML = rows.length === 0
                 ? '<p class="text-xs text-zinc-400 text-center py-6">No payout history yet.</p>'
                 : rows.map(p => {
@@ -1282,7 +2300,18 @@
             const ambassadorName = document.getElementById('promo-amb-inp').value.trim();
             if (!code) return;
 
-            await db.collection('promoCodes').add({ code, discountPercent, ambassadorName, active: true, createdAt: Date.now() });
+            await db.collection('promoCodes').add({
+                code,
+                type: ambassadorName ? 'ambassador' : 'general',
+                discountPercent,
+                discountPct: discountPercent,
+                commissionPct: ambassadorName ? 20 : 0,
+                ambassadorName,
+                usageCount: 0,
+                totalEarnings: 0,
+                active: true,
+                createdAt: Date.now()
+            });
             document.getElementById('create-promo-form').reset();
             document.getElementById('promo-disc-inp').value = '10';
             await refreshAllAdminData();
@@ -1296,7 +2325,7 @@
             }
             box.innerHTML = allPromos.map(p => {
                 const code = String(p.code || p.promoCode || p.id || '').toUpperCase();
-                const disc = p.discountPercent ?? p.discount ?? p.percentage ?? 0;
+                const disc = p.discountPercent ?? p.discountPct ?? p.discount ?? p.percentage ?? 0;
                 const isActive = p.active !== false && p.isActive !== false;
                 const ambName = p.ambassadorName || p.ambassador || '';
                 const usedCount = allUsers.filter(u => String(u.promoUsed || u.promoCode || '').trim().toUpperCase() === code).length;
