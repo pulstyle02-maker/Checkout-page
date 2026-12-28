@@ -39,14 +39,58 @@
 
             // Cache app HTML in browser Cache Storage for instant Homescreen launch
             if (!isSharedMcqLink && 'caches' in window) {
-                caches.open('blockify-shell-v1').then((cache) => {
+                caches.open('blockify-shell-v2').then((cache) => {
                     cache.add(window.location.href).catch(() => {});
                     cache.add('/app/index.html').catch(() => {});
                 }).catch(() => {});
             }
 
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {});
+                navigator.serviceWorker.register('/app/sw.js', { scope: '/app/', updateViaCache: 'none' }).then((reg) => {
+                    const showUpdateBanner = (worker) => {
+                        if (document.getElementById('pwa-update-pill')) return;
+                        const pill = document.createElement('button');
+                        pill.id = 'pwa-update-pill';
+                        pill.type = 'button';
+                        pill.textContent = 'Update available · Tap to refresh';
+                        pill.style.cssText = 'position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);left:50%;transform:translateX(-50%);z-index:99998;background:#09090b;color:#fff;font-size:12.5px;font-weight:600;padding:10px 18px;border-radius:999px;border:1px solid rgba(255,255,255,0.16);box-shadow:0 12px 30px rgba(0,0,0,0.28);cursor:pointer;white-space:nowrap;';
+                        pill.onclick = () => {
+                            try { if (worker) worker.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
+                            pill.textContent = 'Updating...';
+                            setTimeout(() => { window.location.reload(); }, 450);
+                        };
+                        (document.body || document.documentElement).appendChild(pill);
+                    };
+
+                    if (reg.waiting && navigator.serviceWorker.controller) {
+                        showUpdateBanner(reg.waiting);
+                    }
+                    reg.addEventListener('updatefound', () => {
+                        const nw = reg.installing;
+                        if (!nw) return;
+                        nw.addEventListener('statechange', () => {
+                            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                                showUpdateBanner(nw);
+                            }
+                        });
+                    });
+                    // Check for updates immediately and whenever the app comes back to foreground
+                    try { reg.update().catch(() => {}); } catch (e) {}
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'visible') {
+                            try { reg.update().catch(() => {}); } catch (e) {}
+                        }
+                    });
+                }).catch(() => {});
+
+                let _swReloading = false;
+                navigator.serviceWorker.addEventListener('controllerchange', () => {
+                    if (_swReloading) return;
+                    _swReloading = true;
+                    if (window.__BLOCKIFY_ALLOW_SW_RELOAD__) {
+                        window.location.reload();
+                    }
+                });
             }
         })();
     </script>
@@ -1652,14 +1696,52 @@ html.dark #bottom-nav {
             height: 100dvh !important;
             min-height: 100vh !important;
             z-index: 9985 !important;
-            background: linear-gradient(170deg, #064e3b 0%, #065f46 38%, #047857 72%, #022c22 100%) !important;
-            background-size: 140% 140% !important;
-            animation: drawerGreenFlow 14s ease-in-out infinite;
-            -webkit-backdrop-filter: blur(28px) saturate(165%);
-            backdrop-filter: blur(28px) saturate(165%);
-            border-right: 1px solid rgba(255, 255, 255, 0.12) !important;
+            background: #ffffff !important;
+            color: #18181b !important;
+            border-right: 1px solid rgba(0, 0, 0, 0.06) !important;
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.12) !important;
             padding-top: 0 !important;
             padding-bottom: 0 !important;
+        }
+        html.dark #left-drawer {
+            background: #121214 !important;
+            color: #f4f4f5 !important;
+            border-right: 1px solid rgba(255, 255, 255, 0.07) !important;
+            box-shadow: 0 18px 54px rgba(0, 0, 0, 0.55) !important;
+        }
+        .drawer-arc-header {
+            position: relative;
+            overflow: hidden;
+        }
+        .drawer-arc-header::before {
+            content: "";
+            position: absolute;
+            top: -110px;
+            right: -95px;
+            width: 300px;
+            height: 300px;
+            border-radius: 999px;
+            background:
+                radial-gradient(circle,
+                    rgba(5, 150, 105, 0.11) 0%,
+                    rgba(5, 150, 105, 0.11) 34%,
+                    rgba(5, 150, 105, 0.06) 34.5%,
+                    rgba(5, 150, 105, 0.06) 56%,
+                    rgba(5, 150, 105, 0.03) 56.5%,
+                    rgba(5, 150, 105, 0.03) 76%,
+                    transparent 76.5%);
+            pointer-events: none;
+        }
+        html.dark .drawer-arc-header::before {
+            background:
+                radial-gradient(circle,
+                    rgba(255, 255, 255, 0.09) 0%,
+                    rgba(255, 255, 255, 0.09) 34%,
+                    rgba(255, 255, 255, 0.05) 34.5%,
+                    rgba(255, 255, 255, 0.05) 56%,
+                    rgba(255, 255, 255, 0.025) 56.5%,
+                    rgba(255, 255, 255, 0.025) 76%,
+                    transparent 76.5%);
         }
         html.drawer-open #bottom-nav,
         body.drawer-open #bottom-nav {
@@ -1671,43 +1753,52 @@ html.dark #bottom-nav {
         }
         html.drawer-open,
         body.drawer-open {
-            background-color: #064e3b !important;
             overscroll-behavior: none !important;
         }
-        /* Native-feeling Profile screen polish */
+        /* Minimal Container-Free Profile & Animated Medical Green -> Black Header */
+        @keyframes profileGradShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
         #screen-profile {
-            background-color: #f2f2f7;
+            background-color: #ffffff;
             padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 7rem) !important;
         }
         html.dark #screen-profile {
-            background-color: #000000;
+            background-color: #09090b;
+        }
+        #profile-hero-animated {
+            background: linear-gradient(135deg, #047857 0%, #065f46 28%, #022c22 62%, #09090b 100%);
+            background-size: 260% 260%;
+            animation: profileGradShift 11s ease-in-out infinite;
+            color: #ffffff;
+            position: relative;
         }
         #profile-sticky-header {
             position: sticky !important;
             top: 0 !important;
             z-index: 40 !important;
             padding-top: calc(env(safe-area-inset-top, 0px) + 0.55rem) !important;
-            padding-bottom: 0.75rem !important;
-            background: rgba(242, 242, 247, 0.88) !important;
-            -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
-            backdrop-filter: blur(24px) saturate(180%) !important;
-            border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+            padding-bottom: 0.7rem !important;
+            background: transparent !important;
+            border-bottom: none !important;
         }
         html.dark #profile-sticky-header {
-            background: rgba(9, 9, 11, 0.88) !important;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            background: transparent !important;
+            border-bottom: none !important;
         }
         .profile-group-card {
-            background: #ffffff;
-            border: 1px solid rgba(0, 0, 0, 0.06);
-            border-radius: 20px;
-            overflow: hidden;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            overflow: visible !important;
+            box-shadow: none !important;
         }
         html.dark .profile-group-card {
-            background: #141416;
-            border: 1px solid rgba(255, 255, 255, 0.07);
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
         }
         .profile-section-label {
             font-size: 11px;
@@ -1715,29 +1806,52 @@ html.dark #bottom-nav {
             letter-spacing: 0.08em;
             text-transform: uppercase;
             color: #71717a;
-            margin: 0 0 8px 14px;
+            margin: 0 0 6px 4px;
             display: block;
         }
-        html.dark .profile-section-label {
-            color: #71717a;
+        .profile-flat-icon {
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #18181b;
+            flex-shrink: 0;
+        }
+        html.dark .profile-flat-icon {
+            color: #e4e4e7;
         }
         #left-drawer .drawer-nav-item {
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif !important;
-            font-size: 17.5px !important;
-            font-weight: 600 !important;
-            letter-spacing: -0.022em !important;
+            font-size: 15.5px !important;
+            font-weight: 500 !important;
+            letter-spacing: -0.015em !important;
+            color: #27272a !important;
+        }
+        html.dark #left-drawer .drawer-nav-item {
+            color: #e4e4e7 !important;
+        }
+        #left-drawer .drawer-nav-item:hover {
+            background: rgba(0, 0, 0, 0.04) !important;
+        }
+        html.dark #left-drawer .drawer-nav-item:hover {
+            background: rgba(255, 255, 255, 0.06) !important;
         }
         .ios-drawer-tile {
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
-            background: rgba(255, 255, 255, 0.16);
-            border: 1px solid rgba(255, 255, 255, 0.22);
+            width: 22px;
+            height: 22px;
+            border-radius: 0;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
             display: flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+            color: #18181b;
+        }
+        html.dark .ios-drawer-tile {
+            color: #f4f4f5;
         }
 
         /* BlockifAI Prominent SF Pro Sending Capsule & Morphing + Icon */
@@ -2005,30 +2119,36 @@ html.light #mcq-theme-moon { opacity: 1; transform: rotate(0deg) scale(1); }
 html.dark #mcq-theme-sun { opacity: 1; transform: rotate(0deg) scale(1); }
 html.dark #mcq-theme-moon { opacity: 0; transform: rotate(90deg) scale(0.35); }
 
-/* Enhanced Clinical MCQ Typography (Fits Stem + Options in Single Mobile Viewport) */
+:root {
+    --mcq-font-scale: 1;
+}
+/* Enhanced Clinical MCQ Typography (Fits Stem + Options in Single Mobile Viewport, Scalable via Aa) */
 #screen-mcq_screen .mcq-stem-text {
-    font-size: 16px !important;
-    line-height: 1.45 !important;
+    font-size: calc(16px * var(--mcq-font-scale, 1)) !important;
+    line-height: 1.48 !important;
     letter-spacing: -0.014em !important;
     font-weight: 600 !important;
+    transition: font-size 0.16s ease;
 }
 #screen-mcq_screen .mcq-stem-text.mcq-stem-long {
-    font-size: 14.5px !important;
-    line-height: 1.38 !important;
+    font-size: calc(14.5px * var(--mcq-font-scale, 1)) !important;
+    line-height: 1.42 !important;
 }
 #screen-mcq_screen .mcq-stem-text.mcq-stem-xlong {
-    font-size: 13.5px !important;
-    line-height: 1.34 !important;
+    font-size: calc(13.5px * var(--mcq-font-scale, 1)) !important;
+    line-height: 1.38 !important;
 }
 #screen-mcq_screen .mcq-option-text {
-    font-size: 14.25px !important;
-    line-height: 1.35 !important;
+    font-size: calc(14.25px * var(--mcq-font-scale, 1)) !important;
+    line-height: 1.38 !important;
     letter-spacing: -0.01em !important;
+    transition: font-size 0.16s ease;
 }
 #screen-mcq_screen .mcq-option-letter {
-    font-size: 14.25px !important;
-    line-height: 1.35 !important;
+    font-size: calc(14.25px * var(--mcq-font-scale, 1)) !important;
+    line-height: 1.38 !important;
     font-weight: 700 !important;
+    transition: font-size 0.16s ease;
 }
 #screen-mcq_screen .mcq-options-compact .mcq-option-btn {
     padding-top: 0.55rem !important;
@@ -2039,24 +2159,156 @@ html.dark #mcq-theme-moon { opacity: 0; transform: rotate(90deg) scale(0.35); }
 }
 #screen-mcq_screen .mcq-options-compact .mcq-option-text,
 #screen-mcq_screen .mcq-options-compact .mcq-option-letter {
-    font-size: 13.5px !important;
-    line-height: 1.3 !important;
+    font-size: calc(13.5px * var(--mcq-font-scale, 1)) !important;
+    line-height: 1.34 !important;
 }
 @media (min-width: 768px) {
     #screen-mcq_screen .mcq-stem-text,
     #screen-mcq_screen .mcq-stem-text.mcq-stem-long,
     #screen-mcq_screen .mcq-stem-text.mcq-stem-xlong {
-        font-size: 18px !important;
+        font-size: calc(18px * var(--mcq-font-scale, 1)) !important;
         line-height: 1.56 !important;
     }
     #screen-mcq_screen .mcq-option-text,
     #screen-mcq_screen .mcq-option-letter,
     #screen-mcq_screen .mcq-options-compact .mcq-option-text,
     #screen-mcq_screen .mcq-options-compact .mcq-option-letter {
-        font-size: 15.5px !important;
+        font-size: calc(15.5px * var(--mcq-font-scale, 1)) !important;
         line-height: 1.45 !important;
     }
 }
+
+/* UWorld-Style Clinical Notes Sheet */
+.uw-notes-sheet {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    border-radius: 6px;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+html.dark .uw-notes-sheet {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: #14171a;
+}
+.uw-notes-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #f1f5f9;
+    border-bottom: 2px solid #0b5cab;
+}
+html.dark .uw-notes-header {
+    background: #1c2228;
+    border-bottom-color: #38bdf8;
+}
+.uw-notes-kicker {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #0b5cab;
+    margin-bottom: 2px;
+}
+html.dark .uw-notes-kicker { color: #7dd3fc; }
+.uw-notes-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.25;
+}
+html.dark .uw-notes-title { color: #f8fafc; }
+.uw-notes-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #0b5cab;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    cursor: pointer;
+    shrink: 0;
+    transition: background 0.15s ease, transform 0.12s ease;
+}
+.uw-notes-copy-btn:active { transform: scale(0.95); }
+html.dark .uw-notes-copy-btn {
+    background: #0f172a;
+    color: #7dd3fc;
+    border-color: rgba(255, 255, 255, 0.18);
+}
+.uw-notes-body {
+    padding: 16px 18px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #1e293b;
+}
+html.dark .uw-notes-body { color: #e2e8f0; }
+.uw-notes-body h1, .uw-notes-body h2 {
+    font-size: 15px;
+    font-weight: 800;
+    color: #0b5cab;
+    margin: 18px 0 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #e2e8f0;
+    letter-spacing: -0.01em;
+}
+.uw-notes-body h1:first-child, .uw-notes-body h2:first-child { margin-top: 0; }
+html.dark .uw-notes-body h1, html.dark .uw-notes-body h2 {
+    color: #7dd3fc;
+    border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+.uw-notes-body h3, .uw-notes-body h4 {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 14px 0 6px;
+}
+html.dark .uw-notes-body h3, html.dark .uw-notes-body h4 { color: #f1f5f9; }
+.uw-notes-body p { margin: 0 0 10px; }
+.uw-notes-body ul, .uw-notes-body ol {
+    margin: 6px 0 12px 18px;
+    padding: 0;
+}
+.uw-notes-body li { margin-bottom: 5px; }
+.uw-notes-body table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 16px;
+    font-size: 13px;
+    line-height: 1.45;
+    border: 1px solid #cbd5e1;
+}
+html.dark .uw-notes-body table { border-color: rgba(255, 255, 255, 0.16); }
+.uw-notes-body th {
+    background: #e2e8f0;
+    color: #0f172a;
+    font-weight: 700;
+    text-align: left;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+}
+html.dark .uw-notes-body th {
+    background: #1e293b;
+    color: #f8fafc;
+    border-color: rgba(255, 255, 255, 0.14);
+}
+.uw-notes-body td {
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    vertical-align: top;
+}
+html.dark .uw-notes-body td { border-color: rgba(255, 255, 255, 0.1); }
+.uw-notes-body tr:nth-child(even) td { background: #f8fafc; }
+html.dark .uw-notes-body tr:nth-child(even) td { background: rgba(255, 255, 255, 0.025); }
+.uw-notes-body strong {
+    font-weight: 700;
+    color: #0f172a;
+}
+html.dark .uw-notes-body strong { color: #f8fafc; }
 
 /* Liquid Glass Ask BlockifAI Button + Buttery Logo Motion */
 .blockifai-liquid-btn {
@@ -3892,94 +4144,45 @@ h1, h2, h3, h4, h5, h6, .font-display {
             <button id="pwa-install-btn" onclick="triggerPwaInstallation()" class="w-full bg-white text-black font-black text-xs py-3 rounded-xl uppercase tracking-wider card-press">Install App</button>
         </div>
 
-        <!-- Smooth Native Mobile App Loader (Zero-Lag GPU Only) -->
-        <div id="global-loader" class="fixed inset-0 bg-[#F7F7F8] dark:bg-[#09090B] z-[99999] flex flex-col items-center justify-center transition-opacity duration-250 pointer-events-auto select-none">
-            <!-- Top-Left Escape to Home / Dashboard Button -->
-            <div class="absolute top-0 left-0 right-0 p-4 safe-pt z-50 flex items-center justify-between">
-                <button id="loader-home-btn" onclick="abortLoaderAndGoHome()" class="flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 text-zinc-700 dark:text-zinc-200 transition-all active:scale-95" title="Cancel and return to home">
-                    <i data-lucide="home" class="w-4 h-4 stroke-[2.2px]"></i>
-                    <span class="text-[11.5px] font-bold">Home</span>
+        <!-- Minimal Native App Loader -->
+        <div id="global-loader" class="fixed inset-0 bg-white dark:bg-[#09090b] z-[99999] flex flex-col items-center justify-center transition-opacity duration-250 pointer-events-auto select-none">
+            <div class="absolute top-0 left-0 right-0 px-4 py-3 safe-pt z-50 flex items-center justify-between">
+                <button id="loader-home-btn" onclick="abortLoaderAndGoHome()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors active:scale-95" title="Cancel and return to home">
+                    <i data-lucide="home" class="w-4 h-4 stroke-[1.9px]"></i>
+                    <span class="text-[12px] font-medium">Home</span>
                 </button>
             </div>
 
-            <div class="flex flex-col items-center justify-center w-full max-w-xs px-6 relative z-10">
-                <!-- Rosary-Style Beaded Orbital Loader Ring + Brand-Colored Blockify Mark -->
-                <div class="relative w-32 h-32 flex items-center justify-center">
-                    <svg class="absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <defs>
-                            <linearGradient id="blockifyLoaderRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stop-color="#10b981"/>
-                                <stop offset="50%" stop-color="#06b6d4"/>
-                                <stop offset="100%" stop-color="#3b82f6"/>
-                            </linearGradient>
-                            <radialGradient id="rosaryBeadMain" cx="35%" cy="32%" r="70%">
-                                <stop offset="0%" stop-color="#a7f3d0"/>
-                                <stop offset="55%" stop-color="#10b981"/>
-                                <stop offset="100%" stop-color="#047857"/>
-                            </radialGradient>
-                            <radialGradient id="rosaryBeadAccent" cx="34%" cy="30%" r="72%">
-                                <stop offset="0%" stop-color="#e0f2fe"/>
-                                <stop offset="48%" stop-color="#06b6d4"/>
-                                <stop offset="100%" stop-color="#2563eb"/>
-                            </radialGradient>
-                            <linearGradient id="blockifyLoaderLogoTop" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stop-color="#3b82f6"/>
-                                <stop offset="100%" stop-color="#06b6d4"/>
-                            </linearGradient>
-                        </defs>
-                        <!-- Delicate inner counter-rotating rosary thread halo -->
-                        <g class="rosary-inner-orbit">
-                            <circle cx="50" cy="50" r="30.5" stroke="url(#blockifyLoaderRingGrad)" stroke-width="1.1" stroke-dasharray="2.5 5.5" stroke-linecap="round" opacity="0.48"/>
-                        </g>
-                        <!-- Fine circular rosary cord connecting all beads -->
-                        <circle cx="50" cy="50" r="40" stroke="url(#blockifyLoaderRingGrad)" stroke-width="1.35" opacity="0.32"/>
-                        <!-- Soft ambient outer halo -->
-                        <circle cx="50" cy="50" r="46.5" stroke="rgba(16,185,129,0.12)" stroke-width="1"/>
-                        <!-- Rotating luminous 16-bead rosary (4 cardinal accent beads + 12 emerald beads) -->
-                        <g class="rosary-orbit-group">
-                            <circle class="rosary-bead" cx="50.00" cy="10.00" r="4.6" fill="url(#rosaryBeadAccent)" stroke="rgba(255,255,255,0.65)" stroke-width="0.6" style="animation-delay: -0.0s;"/>
-                            <circle class="rosary-bead" cx="65.31" cy="13.04" r="2.85" fill="url(#rosaryBeadMain)" style="animation-delay: -0.12s;"/>
-                            <circle class="rosary-bead" cx="78.28" cy="21.72" r="2.85" fill="url(#rosaryBeadMain)" style="animation-delay: -0.24s;"/>
-                            <circle class="rosary-bead" cx="86.96" cy="34.69" r="2.85" fill="url(#rosaryBeadMain)" style="animation-delay: -0.36s;"/>
-                            <circle class="rosary-bead" cx="90.00" cy="50.00" r="4.6" fill="url(#rosaryBeadAccent)" stroke="rgba(255,255,255,0.65)" stroke-width="0.6" style="animation-delay: -0.48s;"/>
-                            <circle class="rosary-bead" cx="86.96" cy="65.31" r="2.85" fill="url(#rosaryBeadMain)" style="animation-delay: -0.6s;"/>
-                            <circle class="rosary-bead" cx="78.28" cy="78.28" r="2.85" fill="url(#rosaryBeadMain)" style="animation-delay: -0.72s;"/>
-                            <circle class="rosary-bead" cx="65.31" cy="86.96" r="2.85" fill="url(#rosaryBeadMain)" style="animation-delay: -0.84s;"/>
-                            <circle class="rosary-bead" cx="50.00" cy="90.00" r="4.6" fill="url(#rosaryBeadAccent)" stroke="rgba(255,255,255,0.65)" stroke-width="0.6" style="animation-delay: -0.96s;"/>
-                            <circle class="rosary-bead" cx="34.69" cy="86.96" r="2.85" fill="url(#rosaryBeadMain)" style="animation-delay: -1.08s;"/>
-                            <circle class="rosary-bead" cx="21.72" cy="78.28" r="2.85" fill="url(#rosaryBeadMain)" style="animation-delay: -1.2s;"/>
-                            <circle class="rosary-bead" cx="13.04" cy="65.31" r="2.85" fill="url(#rosaryBeadMain)" style="animation-delay: -1.32s;"/>
-                            <circle class="rosary-bead" cx="10.00" cy="50.00" r="4.6" fill="url(#rosaryBeadAccent)" stroke="rgba(255,255,255,0.65)" stroke-width="0.6" style="animation-delay: -1.44s;"/>
-                            <circle class="rosary-bead" cx="13.04" cy="34.69" r="2.85" fill="url(#rosaryBeadMain)" style="animation-delay: -1.56s;"/>
-                            <circle class="rosary-bead" cx="21.72" cy="21.72" r="2.85" fill="url(#rosaryBeadMain)" style="animation-delay: -1.68s;"/>
-                            <circle class="rosary-bead" cx="34.69" cy="13.04" r="2.85" fill="url(#rosaryBeadMain)" style="animation-delay: -1.8s;"/>
-                        </g>
-                    </svg>
-                    <svg class="w-12 h-12 blockify-loader-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <g stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
-                            <path d="M50 7 L69 18 L69 40 L50 51 L31 40 L31 18 Z" stroke="url(#blockifyLoaderLogoTop)"/>
-                            <path d="M50 29 L31 18 M50 29 L69 18 M50 29 L50 51" stroke="url(#blockifyLoaderLogoTop)"/>
-                            <path d="M30 42 L49 53 L49 75 L30 86 L11 75 L11 53 Z" stroke="#10b981"/>
-                            <path d="M30 64 L11 53 M30 64 L49 53 M30 64 L30 86" stroke="#10b981"/>
-                            <path d="M70 42 L89 53 L89 75 L70 86 L51 75 L51 53 Z" stroke="#10b981"/>
-                            <path d="M70 64 L51 53 M70 64 L89 53 M70 64 L70 86" stroke="#10b981"/>
+            <div class="flex flex-col items-center justify-center w-full max-w-[260px] px-6 relative z-10 text-center">
+                <div class="w-16 h-16 rounded-[20px] bg-zinc-950 dark:bg-white flex items-center justify-center mb-6 shadow-[0_12px_32px_rgba(0,0,0,0.12)] animate-pulse">
+                    <svg class="w-8 h-8" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <g stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+                            <path d="M50 7 L69 18 L69 40 L50 51 L31 40 L31 18 Z" stroke="#10b981"/>
+                            <path d="M50 29 L31 18 M50 29 L69 18 M50 29 L50 51" stroke="#10b981"/>
+                            <path d="M30 42 L49 53 L49 75 L30 86 L11 75 L11 53 Z" class="stroke-white dark:stroke-zinc-950"/>
+                            <path d="M30 64 L11 53 M30 64 L49 53 M30 64 L30 86" class="stroke-white dark:stroke-zinc-950"/>
+                            <path d="M70 42 L89 53 L89 75 L70 86 L51 75 L51 53 Z" class="stroke-white dark:stroke-zinc-950"/>
+                            <path d="M70 64 L51 53 M70 64 L89 53 M70 64 L70 86" class="stroke-white dark:stroke-zinc-950"/>
                         </g>
                     </svg>
                 </div>
-                <p id="loader-sync-status" class="mt-5 text-[12.5px] font-semibold tracking-wide text-emerald-700 dark:text-emerald-400">Syncing your profile...</p>
 
-                <!-- Dynamic Progress Bar -->
-                <div id="loader-progress-container" class="w-full flex flex-col items-center opacity-0 pointer-events-none transition-opacity duration-250 mt-7 bg-white dark:bg-[#141416] p-4 rounded-2xl shadow-lg border border-black/[0.06] dark:border-white/[0.07]">
-                    <div class="w-full h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden mb-2.5">
-                        <div id="loader-progress-bar" class="h-full bg-brand-gradient w-0 transition-all duration-300 rounded-full"></div>
+                <h2 class="text-[20px] font-bold tracking-[-0.03em] text-zinc-950 dark:text-white leading-none">blockify</h2>
+                <p id="loader-sync-status" class="mt-2.5 text-[12.5px] font-medium text-zinc-500 dark:text-zinc-400">Getting things ready...</p>
+
+                <!-- Minimal Thin Progress Track -->
+                <div id="loader-progress-container" class="w-full flex flex-col items-center opacity-0 pointer-events-none transition-opacity duration-250 mt-6">
+                    <div class="w-full h-[3px] bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden mb-2">
+                        <div id="loader-progress-bar" class="h-full bg-zinc-950 dark:bg-white w-0 transition-all duration-300 rounded-full"></div>
                     </div>
-                    <div class="flex justify-between w-full text-[11px] font-bold text-zinc-700 dark:text-zinc-300 uppercase tracking-wider">
-                        <span id="loader-progress-text">Loading...</span>
+                    <div class="flex justify-between w-full text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+                        <span id="loader-progress-text">Downloading</span>
                         <span id="loader-progress-pct">0%</span>
                     </div>
                 </div>
-                <p id="loader-mcq-tip" class="hidden mt-4 text-center text-[11px] font-medium text-zinc-500 dark:text-zinc-400 leading-relaxed max-w-[260px]">
-                    MCQs are downloaded once and saved on your device so they open instantly next time.
+
+                <p id="loader-mcq-tip" class="hidden mt-5 text-center text-[11.5px] text-zinc-400 dark:text-zinc-500 leading-relaxed">
+                    Saved locally after first download so it opens instantly next time.
                 </p>
             </div>
         </div>
@@ -4344,124 +4547,73 @@ h1, h2, h3, h4, h5, h6, .font-display {
         <!-- ================= MEDICAL GREEN LIQUID LEFT DRAWER MENU ================= -->
         <div id="drawer-overlay" onclick="toggleDrawer(false)" class="fixed inset-0 bg-black/45 backdrop-blur-sm z-[140] hidden opacity-0 transition-opacity pointer-events-none"></div>
         
-        <div id="left-drawer" class="fixed inset-y-0 left-0 w-[295px] md:w-[330px] text-white z-[150] -translate-x-full flex flex-col justify-between shadow-2xl overflow-hidden will-change-transform">
-            
-            <div class="px-5 pb-4 flex-1 flex flex-col overflow-y-auto no-scrollbar" style="padding-top: calc(env(safe-area-inset-top, 0px) + 1.35rem);">
-                
-                <!-- Drawer Header with Logo & Profile -->
-                <div class="pb-5 flex flex-col justify-center border-b border-white/15 mb-4">
-                    <div class="flex items-center gap-2.5 select-none mb-5">
-                        <svg class="h-7 w-auto" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <g stroke="#ffffff" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round">
-                                <path d="M50 7 L69 18 L69 40 L50 51 L31 40 L31 18 Z"/>
-                                <path d="M50 29 L31 18 M50 29 L69 18 M50 29 L50 51"/>
-                                <path d="M30 42 L49 53 L49 75 L30 86 L11 75 L11 53 Z"/>
-                                <path d="M30 64 L11 53 M30 64 L49 53 M30 64 L30 86"/>
-                                <path d="M70 42 L89 53 L89 75 L70 86 L51 75 L51 53 Z"/>
-                                <path d="M70 64 L51 53 M70 64 L89 53 M70 64 L70 86"/>
-                            </g>
-                        </svg>
-                        <span class="text-[26px] tracking-tight text-white font-semibold" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;">blockify</span>
-                    </div>
+        <div id="left-drawer" class="fixed inset-y-0 left-0 w-[285px] md:w-[310px] z-[150] -translate-x-full flex flex-col justify-between overflow-hidden will-change-transform">
 
-                    <div>
-                        <h2 id="drawer-name" class="text-[20px] font-bold text-white tracking-tight leading-tight uppercase" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;">GUEST</h2>
-                        <p id="drawer-subtitle" class="text-[12.5px] font-medium text-emerald-50/80 mt-1 tracking-wide">Loading plan...</p>
-                    </div>
+            <div class="drawer-arc-header px-6 pb-6 flex-1 flex flex-col overflow-y-auto no-scrollbar" style="padding-top: calc(env(safe-area-inset-top, 0px) + 2rem);">
+
+                <!-- Minimal Drawer Header -->
+                <div class="relative z-10 pb-8">
+                    <div id="drawer-avatar-initials" class="w-12 h-12 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center font-bold text-[15px] tracking-wide mb-4">BF</div>
+                    <h2 id="drawer-name" class="text-[19px] font-bold text-zinc-900 dark:text-white tracking-tight leading-tight">GUEST</h2>
+                    <p id="drawer-subtitle" class="text-[12.5px] font-medium text-zinc-500 dark:text-zinc-400 mt-1">Loading plan...</p>
                 </div>
 
-                <!-- iOS / React Native Duotone Squircle Menu Links -->
-                <div class="space-y-1.5">
-                    <button onclick="toggleDrawer(false); switchTab('explore')" class="drawer-nav-item w-full flex items-center gap-3.5 px-2.5 py-2.5 rounded-2xl text-left text-white hover:bg-white/10 active:bg-white/15 transition-colors card-press">
-                        <span class="ios-drawer-tile">
-                            <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none"><path d="M12 6.25C10.3 4.85 7.75 4.2 4.5 4.2C3.67 4.2 3 4.87 3 5.7V17.4C3 18.23 3.67 18.9 4.5 18.9C7.6 18.9 10.1 19.55 12 20.9V6.25Z" fill="#ffffff"/><path d="M12 6.25C13.7 4.85 16.25 4.2 19.5 4.2C20.33 4.2 21 4.87 21 5.7V17.4C21 18.23 20.33 18.9 19.5 18.9C16.4 18.9 13.9 19.55 12 20.9V6.25Z" fill="#ffffff" fill-opacity="0.65"/></svg>
-                        </span>
+                <!-- Minimal Uncrowded Monochrome Links -->
+                <nav class="relative z-10 space-y-1">
+                    <button onclick="toggleDrawer(false); switchTab('explore')" class="drawer-nav-item w-full flex items-center gap-4 px-2 py-2.5 rounded-lg text-left transition-colors">
+                        <span class="ios-drawer-tile"><i data-lucide="book-open" class="w-[18px] h-[18px] stroke-[1.8px]"></i></span>
                         <span class="flex-1">Syllabus</span>
                     </button>
 
-                    <button onclick="toggleDrawer(false); navigate('saved_mcqs')" class="drawer-nav-item w-full flex items-center gap-3.5 px-2.5 py-2.5 rounded-2xl text-left text-white hover:bg-white/10 active:bg-white/15 transition-colors card-press">
-                        <span class="ios-drawer-tile">
-                            <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none"><path d="M6.5 3.5H17.5C18.6 3.5 19.5 4.4 19.5 5.5V20.2C19.5 20.9 18.7 21.3 18.1 20.9L12 16.8L5.9 20.9C5.3 21.3 4.5 20.9 4.5 20.2V5.5C4.5 4.4 5.4 3.5 6.5 3.5Z" fill="#ffffff"/><path d="M8.5 7.5H15.5" stroke="#059669" stroke-width="2" stroke-linecap="round"/></svg>
-                        </span>
+                    <button onclick="toggleDrawer(false); navigate('saved_mcqs')" class="drawer-nav-item w-full flex items-center gap-4 px-2 py-2.5 rounded-lg text-left transition-colors">
+                        <span class="ios-drawer-tile"><i data-lucide="bookmark" class="w-[18px] h-[18px] stroke-[1.8px]"></i></span>
                         <span class="flex-1">Saved MCQs</span>
                     </button>
 
-                    <button onclick="toggleDrawer(false); navigate('mistakes_review')" class="drawer-nav-item w-full flex items-center gap-3.5 px-2.5 py-2.5 rounded-2xl text-left text-white hover:bg-white/10 active:bg-white/15 transition-colors card-press">
-                        <span class="ios-drawer-tile">
-                            <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none"><path d="M12 2.6L4.2 5.9C3.6 6.15 3.2 6.75 3.2 7.4V12.2C3.2 16.95 6.9 20.65 12 21.8C17.1 20.65 20.8 16.95 20.8 12.2V7.4C20.8 6.75 20.4 6.15 19.8 5.9L12 2.6Z" fill="#ffffff" fill-opacity="0.9"/><path d="M12 8V12.8" stroke="#059669" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16.1" r="1.25" fill="#059669"/></svg>
-                        </span>
+                    <button onclick="toggleDrawer(false); navigate('mistakes_review')" class="drawer-nav-item w-full flex items-center gap-4 px-2 py-2.5 rounded-lg text-left transition-colors">
+                        <span class="ios-drawer-tile"><i data-lucide="alert-circle" class="w-[18px] h-[18px] stroke-[1.8px]"></i></span>
                         <span class="flex-1">My Mistakes</span>
                     </button>
 
-                    <button data-min-tier="plus" onclick="toggleDrawer(false); openMarkify()" class="drawer-nav-item w-full flex items-center gap-3.5 px-2.5 py-2.5 rounded-2xl text-left text-white hover:bg-white/10 active:bg-white/15 transition-colors card-press">
-                        <span class="ios-drawer-tile">
-                            <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none"><rect x="4" y="3.5" width="16" height="17" rx="3.5" fill="#ffffff" fill-opacity="0.92"/><path d="M13 3.5H17.5V11L15.25 9.3L13 11V3.5Z" fill="#059669"/><path d="M7.5 14.5H16.5M7.5 17.5H13.5" stroke="#059669" stroke-width="1.8" stroke-linecap="round"/></svg>
-                        </span>
+                    <button data-min-tier="plus" onclick="toggleDrawer(false); openMarkify()" class="drawer-nav-item w-full flex items-center gap-4 px-2 py-2.5 rounded-lg text-left transition-colors">
+                        <span class="ios-drawer-tile"><i data-lucide="highlighter" class="w-[18px] h-[18px] stroke-[1.8px]"></i></span>
                         <span class="flex-1">Markify</span>
                     </button>
 
-                    <button data-min-tier="plus" onclick="toggleDrawer(false); openArenaHub();" class="drawer-nav-item w-full flex items-center gap-3.5 px-2.5 py-2.5 rounded-2xl text-left text-white hover:bg-white/10 active:bg-white/15 transition-colors card-press">
-                        <span class="ios-drawer-tile">
-                            <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none"><path d="M6.8 6.5H17.2C19.8 6.5 21.7 8.9 21.3 11.5L20.4 16.5C20.1 18.2 18.2 19.1 16.7 18.2L14.5 16.8H9.5L7.3 18.2C5.8 19.1 3.9 18.2 3.6 16.5L2.7 11.5C2.3 8.9 4.2 6.5 6.8 6.5Z" fill="#ffffff"/><path d="M8.5 10V13.4M6.8 11.7H10.2" stroke="#059669" stroke-width="1.9" stroke-linecap="round"/><circle cx="15.8" cy="10.8" r="1.05" fill="#059669"/><circle cx="17.5" cy="12.6" r="1.05" fill="#059669"/></svg>
-                        </span>
-                        <span class="flex items-center justify-between flex-1">
-                            <span>Gamify</span>
-                            <span class="text-[10.5px] font-bold uppercase px-2 py-0.5 rounded-full bg-white/20 text-white">1v1</span>
-                        </span>
+                    <button data-min-tier="plus" onclick="toggleDrawer(false); openArenaHub();" class="drawer-nav-item w-full flex items-center gap-4 px-2 py-2.5 rounded-lg text-left transition-colors">
+                        <span class="ios-drawer-tile"><i data-lucide="swords" class="w-[18px] h-[18px] stroke-[1.8px]"></i></span>
+                        <span class="flex-1">Gamify</span>
                     </button>
 
-                    <button data-min-tier="plus" onclick="toggleDrawer(false); openUsmlefy()" class="drawer-nav-item w-full flex items-center gap-3.5 px-2.5 py-2.5 rounded-2xl text-left text-white hover:bg-white/10 active:bg-white/15 transition-colors card-press">
-                        <span class="ios-drawer-tile">
-                            <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="4.5" fill="#ffffff" fill-opacity="0.92"/><path d="M5.5 12.5H8.5L10.4 8.5L13.3 15.8L15.4 11.2L16.7 12.5H18.8" stroke="#059669" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                        </span>
-                        <span class="flex-1">USMLEfy</span>
+                    <button onclick="toggleDrawer(false); openScrollify();" class="drawer-nav-item w-full flex items-center gap-4 px-2 py-2.5 rounded-lg text-left transition-colors">
+                        <span class="ios-drawer-tile"><i data-lucide="message-square" class="w-[18px] h-[18px] stroke-[1.8px]"></i></span>
+                        <span class="flex-1">Scrollify</span>
                     </button>
 
-                    <button onclick="toggleDrawer(false); openScrollify();" class="drawer-nav-item w-full flex items-center gap-3.5 px-2.5 py-2.5 rounded-2xl text-left text-white hover:bg-white/10 active:bg-white/15 transition-colors card-press">
-                        <span class="ios-drawer-tile" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.92), rgba(5, 150, 105, 0.95)); border-color: rgba(167, 243, 208, 0.45);">
-                            <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none"><path d="M5 7.5A3.5 3.5 0 0 1 8.5 4h7A3.5 3.5 0 0 1 19 7.5v5A3.5 3.5 0 0 1 15.5 16H11l-4.2 3.2c-.5.38-1.2.02-1.2-.6V16A3.5 3.5 0 0 1 5 12.5v-5z" fill="#ffffff" fill-opacity="0.94"/><path d="M8.5 8.8h7M8.5 12h4.4" stroke="#059669" stroke-width="2" stroke-linecap="round"/></svg>
-                        </span>
-                        <span class="flex items-center justify-between flex-1 min-w-0">
-                            <span class="truncate">Scrollify</span>
-                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-white/20 text-emerald-50 border border-white/20 shrink-0">Feed</span>
-                        </span>
+                    <button onclick="toggleDrawer(false); openBlockifyWrapped();" class="drawer-nav-item w-full flex items-center gap-4 px-2 py-2.5 rounded-lg text-left transition-colors">
+                        <span class="ios-drawer-tile"><i data-lucide="bar-chart-2" class="w-[18px] h-[18px] stroke-[1.8px]"></i></span>
+                        <span class="flex-1">Wrapped</span>
                     </button>
 
-                    <button onclick="toggleDrawer(false); openBlockifyWrapped();" class="drawer-nav-item w-full flex items-center gap-3.5 px-2.5 py-2.5 rounded-2xl text-left text-white hover:bg-white/10 active:bg-white/15 transition-colors card-press">
-                        <span class="ios-drawer-tile" style="background: #072b1f; border-color: rgba(167, 243, 208, 0.35);">
-                            <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="#a7f3d0" stroke-width="2" stroke-linecap="square"><path d="M4 19V5h16v14H4z"/><path d="M8 15v-4M12 15V9M16 15v-6"/></svg>
-                        </span>
-                        <span class="flex items-center justify-between flex-1">
-                            <span>Blockify Wrapped</span>
-                            <span class="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-[#f4f1ea] text-[#072b1f]">2026</span>
-                        </span>
-                    </button>
-
-                    <button id="drawer-add-block-btn" onclick="toggleDrawer(false); openAddBlockModal();" class="hidden drawer-nav-item w-full flex items-center gap-3.5 px-2.5 py-2.5 rounded-2xl text-left text-white hover:bg-white/10 active:bg-white/15 transition-colors card-press">
-                        <span class="ios-drawer-tile" style="background: rgba(16, 185, 129, 0.35); border-color: rgba(167, 243, 208, 0.45);">
-                            <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/></svg>
-                        </span>
+                    <button id="drawer-add-block-btn" onclick="toggleDrawer(false); openAddBlockModal();" class="hidden drawer-nav-item w-full flex items-center gap-4 px-2 py-2.5 rounded-lg text-left transition-colors">
+                        <span class="ios-drawer-tile"><i data-lucide="plus" class="w-[18px] h-[18px] stroke-[1.8px]"></i></span>
                         <span class="flex items-center justify-between flex-1 min-w-0">
                             <span class="truncate">Add Block</span>
-                            <span id="drawer-add-block-badge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-300 text-[#022c22] shrink-0">Upgrade</span>
+                            <span id="drawer-add-block-badge" class="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 shrink-0">Upgrade</span>
                         </span>
                     </button>
 
-                                        <button onclick="toggleDrawer(false); navigate('profile')" class="drawer-nav-item w-full flex items-center gap-3.5 px-2.5 py-2.5 rounded-2xl text-left text-white hover:bg-white/10 active:bg-white/15 transition-colors card-press">
-                        <span class="ios-drawer-tile">
-                            <svg class="w-[19px] h-[19px]" viewBox="0 0 24 24" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M10.3 3.2C10.5 2.5 11.2 2 12 2C12.8 2 13.5 2.5 13.7 3.2L14 4.4C14.5 4.6 15 4.8 15.4 5.1L16.5 4.5C17.2 4.2 18 4.4 18.5 5L19.4 6.2C19.8 6.8 19.7 7.6 19.2 8.2L18.4 9.1C18.6 9.6 18.7 10.1 18.8 10.7L20 11.1C20.7 11.3 21.2 12 21.2 12.8C21.2 13.6 20.7 14.3 20 14.5L18.8 14.9C18.7 15.5 18.5 16 18.2 16.5L18.9 17.5C19.3 18.1 19.2 19 18.6 19.5L17.4 20.4C16.8 20.8 16 20.7 15.4 20.2L14.5 19.4C14 19.6 13.5 19.7 12.9 19.8L12.5 21C12.3 21.7 11.6 22.2 10.8 22.2C10 22.2 9.3 21.7 9.1 21L8.7 19.8C8.1 19.7 7.6 19.5 7.1 19.2L6.1 19.9C5.5 20.3 4.6 20.2 4.1 19.6L3.2 18.4C2.8 17.8 2.9 17 3.4 16.4L4.2 15.5C4 15 3.9 14.5 3.8 13.9L2.6 13.5C1.9 13.3 1.4 12.6 1.4 11.8C1.4 11 1.9 10.3 2.6 10.1L3.8 9.7C3.9 9.1 4.1 8.6 4.4 8.1L3.7 7.1C3.3 6.5 3.4 5.6 4 5.1L5.2 4.2C5.8 3.8 6.6 3.9 7.2 4.4L8.1 5.2C8.6 5 9.1 4.9 9.7 4.8L10.3 3.2ZM11.3 15.2C13.1 15.2 14.5 13.8 14.5 12C14.5 10.2 13.1 8.8 11.3 8.8C9.5 8.8 8.1 10.2 8.1 12C8.1 13.8 9.5 15.2 11.3 15.2Z" fill="#ffffff"/></svg>
-                        </span>
+                    <button onclick="toggleDrawer(false); navigate('profile')" class="drawer-nav-item w-full flex items-center gap-4 px-2 py-2.5 rounded-lg text-left transition-colors">
+                        <span class="ios-drawer-tile"><i data-lucide="settings" class="w-[18px] h-[18px] stroke-[1.8px]"></i></span>
                         <span class="flex-1">Settings</span>
                     </button>
-                </div>
+                </nav>
             </div>
-            
-            <!-- Bottom Sign Out -->
-            <div class="px-5 pt-4 border-t border-white/15 shrink-0" style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem); background: rgba(2, 44, 34, 0.72);">
-                <button onclick="toggleDrawer(false); logOutUser();" class="drawer-nav-item w-full flex items-center gap-3.5 px-2 py-1.5 rounded-xl text-white/95 hover:text-white transition-colors card-press">
-                    <span class="ios-drawer-tile" style="background: rgba(244, 63, 94, 0.28); border-color: rgba(255, 255, 255, 0.24);">
-                        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none"><path d="M10 4H6.5C5.1 4 4 5.1 4 6.5V17.5C4 18.9 5.1 20 6.5 20H10" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><path d="M15 8L19.5 12L15 16M19 12H9.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </span>
+
+            <!-- Minimal Bottom Sign Out -->
+            <div class="px-6 pt-3 border-t border-black/[0.06] dark:border-white/[0.07] shrink-0" style="padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.4rem);">
+                <button onclick="toggleDrawer(false); logOutUser();" class="drawer-nav-item w-full flex items-center gap-4 px-2 py-2 rounded-lg text-left transition-colors">
+                    <span class="ios-drawer-tile"><i data-lucide="log-out" class="w-[18px] h-[18px] stroke-[1.8px]"></i></span>
                     <span>Sign Out</span>
                 </button>
             </div>
@@ -4888,6 +5040,12 @@ h1, h2, h3, h4, h5, h6, .font-display {
                                 </div>
                             </div>
                         </div>
+                        <div class="flex items-center justify-between pt-2.5 border-t border-black/[0.05] dark:border-white/[0.06]">
+                            <span class="text-[11.5px] font-medium text-zinc-500">Shuffle on Reattempt</span>
+                            <div id="shuffle-reattempt-toggle-bg" onclick="window.toggleShuffleOnReattempt && window.toggleShuffleOnReattempt()" class="w-[38px] h-[20px] rounded-full bg-zinc-300 dark:bg-zinc-700 relative cursor-pointer flex items-center px-[2px] transition-colors">
+                                <div id="shuffle-reattempt-toggle-thumb" class="w-[16px] h-[16px] bg-white rounded-full shadow-sm transform translate-x-0 transition-transform duration-200"></div>
+                            </div>
+                        </div>
                     </div>
 
                     <div id="viva-anki-stats-panel" class="hidden"></div>
@@ -4948,6 +5106,9 @@ h1, h2, h3, h4, h5, h6, .font-display {
                                 </svg>
                                 <span>Split AI</span>
                             </button>
+
+                            <!-- MCQ Font Size (Aa) Toggle -->
+                            <button id="mcq-font-size-btn" type="button" onclick="window.cycleMcqFontSize && window.cycleMcqFontSize(this)" class="h-8 px-2 rounded-full bg-transparent flex items-center justify-center text-white/95 hover:text-white active:scale-90 transition-transform font-bold text-[14px] tracking-tight" title="Change MCQ text size" aria-label="Change MCQ text size">Aa</button>
 
                             <!-- Buttery Smooth Dark / Light Mode Toggle (Zero Background) -->
                             <button id="mcq-theme-toggle-btn" onclick="toggleMcqThemeSmooth(this)" class="w-8 h-8 rounded-full bg-transparent flex items-center justify-center relative overflow-hidden card-press" title="Switch Light / Dark Mode">
@@ -5568,182 +5729,164 @@ h1, h2, h3, h4, h5, h6, .font-display {
         </div>
 
         <!-- 8. NATIVE APP PROFILE & SETTINGS SCREEN -->
-        <div id="screen-profile" class="app-screen z-20 bg-[#f2f2f7] dark:bg-[#000000]">
-            <!-- Fixed/Sticky Native Glass Header -->
-            <div id="profile-sticky-header" class="w-full px-4 md:px-6">
-                <div class="w-full max-w-lg mx-auto flex items-center justify-between">
-                    <button onclick="goBack()" aria-label="Back" class="w-9 h-9 rounded-full bg-black/[0.06] dark:bg-white/[0.1] flex items-center justify-center text-zinc-800 dark:text-zinc-100 active:scale-95 transition-transform">
-                        <i data-lucide="chevron-left" class="w-5 h-5"></i>
-                    </button>
-                    <h1 class="text-[17px] font-bold text-zinc-900 dark:text-white tracking-tight">Profile & Settings</h1>
-                    <button onclick="openBlockifyWrapped && openBlockifyWrapped()" aria-label="Wrapped" class="h-8 px-3 rounded-full bg-emerald-500/12 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold tracking-wide active:scale-95 transition-transform">
-                        2026
-                    </button>
+        <div id="screen-profile" class="app-screen z-20 bg-white dark:bg-[#09090b]">
+            <!-- Animated Medical Green -> Green -> Black Top Header with Centered Initials -->
+            <div id="profile-hero-animated" class="w-full px-5 pb-8">
+                <div id="profile-sticky-header" class="w-full">
+                    <div class="w-full max-w-lg mx-auto flex items-center justify-between">
+                        <button onclick="goBack()" aria-label="Back" class="w-9 h-9 rounded-full flex items-center justify-center text-white/90 hover:text-white active:scale-95 transition-transform">
+                            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                        </button>
+                        <h1 class="text-[15px] font-semibold text-white/90 tracking-tight">Profile</h1>
+                        <button onclick="openBlockifyWrapped && openBlockifyWrapped()" aria-label="Wrapped" class="px-2.5 py-1 text-[12px] font-semibold text-white/80 hover:text-white active:scale-95 transition-transform">
+                            2026
+                        </button>
+                    </div>
+                </div>
+
+                <div class="w-full max-w-lg mx-auto pt-4 flex flex-col items-center text-center">
+                    <div id="profile-hero-initials" class="w-20 h-20 rounded-full bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center text-[26px] font-bold tracking-wider text-white mb-3.5">
+                        ST
+                    </div>
+                    <h2 id="profile-hero-name" class="text-[22px] font-bold text-white leading-tight tracking-tight">Student</h2>
+                    <p id="profile-hero-sub" class="text-[13px] font-medium text-white/70 mt-1">UHS Modular Account</p>
+
+                    <div class="flex items-center justify-center gap-6 mt-5 text-[12px] text-white/80">
+                        <span><strong id="display-active-year" class="text-white font-semibold">—</strong> Year</span>
+                        <span class="opacity-35">·</span>
+                        <span id="display-active-block" class="font-semibold text-white">—</span>
+                        <span class="opacity-35">·</span>
+                        <span id="display-active-plan" class="font-semibold text-emerald-300">Ultimate</span>
+                    </div>
                 </div>
             </div>
 
-            <div class="w-full max-w-lg mx-auto px-4 md:px-6 pt-5 space-y-6">
-
-                <!-- NATIVE PROFILE HERO CARD -->
-                <div class="rounded-[24px] overflow-hidden bg-gradient-to-br from-[#064e3b] via-[#065f46] to-[#047857] text-white shadow-[0_14px_34px_-12px_rgba(4,120,87,0.45)] border border-emerald-400/20">
-                    <div class="p-5 flex items-center gap-4">
-                        <div class="relative shrink-0 p-[2.5px] rounded-full bg-gradient-to-tr from-emerald-300 via-teal-200 to-white/80">
-                            <img src="https://www.modmedicalis.com/IMG_0638.jpeg" class="w-16 h-16 rounded-full object-cover bg-[#022c22]" alt="Avatar">
-                            <span class="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-[#064e3b]"></span>
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <h2 id="profile-hero-name" class="text-[21px] font-bold text-white truncate leading-tight tracking-tight">Student</h2>
-                            <p id="profile-hero-sub" class="text-[13px] font-medium text-emerald-100/85 truncate mt-0.5">UHS Modular Account</p>
-                        </div>
-                    </div>
-
-                    <!-- Integrated 3-Column Study Meta Strip -->
-                    <div class="grid grid-cols-3 divide-x divide-white/15 bg-black/20 backdrop-blur-sm border-t border-white/12">
-                        <div class="py-3 px-2 text-center">
-                            <span class="block text-[10px] font-bold uppercase tracking-wider text-emerald-200/75">Year</span>
-                            <span id="display-active-year" class="block text-[13.5px] font-bold text-white mt-0.5 truncate">—</span>
-                        </div>
-                        <div class="py-3 px-2 text-center">
-                            <span class="block text-[10px] font-bold uppercase tracking-wider text-emerald-200/75">Block</span>
-                            <span id="display-active-block" class="block text-[13.5px] font-bold text-white mt-0.5 truncate">—</span>
-                        </div>
-                        <div class="py-3 px-2 text-center">
-                            <span class="block text-[10px] font-bold uppercase tracking-wider text-emerald-200/75">Plan</span>
-                            <span id="display-active-plan" class="block text-[13.5px] font-bold text-emerald-300 mt-0.5 truncate">Ultimate</span>
-                        </div>
-                    </div>
-                </div>
+            <div class="w-full max-w-lg mx-auto px-5 pt-7 space-y-8">
 
                 <!-- ADD BLOCK / UPGRADE GROUP -->
-                <div id="profile-add-block-section" class="hidden">
+                <div id="profile-add-block-section" class="hidden border-b border-black/[0.06] dark:border-white/[0.07] pb-6">
                     <span class="profile-section-label">Blocks &amp; Upgrade</span>
-                    <div class="profile-group-card p-4">
-                        <div class="flex items-center justify-between gap-3">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="w-10 h-10 rounded-[12px] bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shrink-0 shadow-sm">
-                                    <i data-lucide="layers" class="w-5 h-5 stroke-[2.2px]"></i>
-                                </div>
-                                <div class="min-w-0">
-                                    <h3 class="text-[15px] font-bold text-zinc-900 dark:text-white leading-tight truncate">Add Another Block</h3>
-                                    <p id="profile-add-block-sub" class="text-[12px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">Unlock more blocks directly in app</p>
-                                </div>
+                    <div class="flex items-center justify-between gap-3 py-2">
+                        <div class="flex items-center gap-3.5 min-w-0">
+                            <span class="profile-flat-icon"><i data-lucide="layers" class="w-[19px] h-[19px] stroke-[1.8px]"></i></span>
+                            <div class="min-w-0">
+                                <h3 class="text-[15px] font-semibold text-zinc-900 dark:text-white leading-tight truncate">Add Another Block</h3>
+                                <p id="profile-add-block-sub" class="text-[12px] text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">Unlock more blocks directly in app</p>
                             </div>
-                            <button type="button" onclick="openAddBlockModal()" class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-bold tracking-wide active:scale-95 transition-transform">
-                                <span id="profile-add-block-btn-label">Add Block</span>
-                            </button>
                         </div>
-                        <div id="profile-add-block-pricing-hint" class="mt-3 pt-3 border-t border-zinc-100 dark:border-zinc-800/70 flex items-center justify-between text-[11.5px]">
-                            <span class="text-zinc-500 dark:text-zinc-400 font-medium">Your next block price</span>
-                            <span id="profile-add-block-price-pill" class="font-bold text-emerald-600 dark:text-emerald-400">Rs. 2,000</span>
-                        </div>
+                        <button type="button" onclick="openAddBlockModal()" class="shrink-0 px-3.5 py-1.5 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-[12px] font-semibold active:scale-95 transition-transform">
+                            <span id="profile-add-block-btn-label">Add Block</span>
+                        </button>
+                    </div>
+                    <div id="profile-add-block-pricing-hint" class="mt-1 pl-[38px] flex items-center justify-between text-[12px]">
+                        <span class="text-zinc-500 dark:text-zinc-400">Your next block price</span>
+                        <span id="profile-add-block-price-pill" class="font-semibold text-zinc-900 dark:text-white">Rs. 2,000</span>
                     </div>
                 </div>
 
-                                <!-- ACCOUNT DETAILS GROUP -->
+                <!-- ACCOUNT DETAILS -->
                 <div>
                     <span class="profile-section-label">Account Details</span>
                     <div class="profile-group-card">
-                        <form id="edit-profile-form" class="divide-y divide-zinc-100 dark:divide-zinc-800/70">
-                            <div class="px-4 py-3.5 flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3 shrink-0">
-                                    <div class="w-8 h-8 rounded-[10px] bg-emerald-500 flex items-center justify-center text-white shadow-sm">
-                                        <i data-lucide="user" class="w-4 h-4 stroke-[2.2px]"></i>
-                                    </div>
-                                    <span class="text-[15px] font-semibold text-zinc-900 dark:text-white">Display Name</span>
+                        <form id="edit-profile-form" class="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+                            <div class="py-3.5 flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3.5 shrink-0">
+                                    <span class="profile-flat-icon"><i data-lucide="user" class="w-[19px] h-[19px] stroke-[1.8px]"></i></span>
+                                    <span class="text-[15px] font-medium text-zinc-900 dark:text-white">Display Name</span>
                                 </div>
-                                <input type="text" id="edit-name" required class="flex-1 min-w-0 bg-transparent text-[14.5px] font-medium text-zinc-600 dark:text-zinc-300 text-right outline-none focus:text-zinc-900 dark:focus:text-white transition-colors" placeholder="Your name">
+                                <input type="text" id="edit-name" required class="flex-1 min-w-0 bg-transparent text-[14.5px] text-zinc-600 dark:text-zinc-300 text-right outline-none focus:text-zinc-900 dark:focus:text-white transition-colors" placeholder="Your name">
                             </div>
 
-                            <div class="px-4 py-3.5 flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3 shrink-0">
-                                    <div class="w-8 h-8 rounded-[10px] bg-blue-500 flex items-center justify-center text-white shadow-sm">
-                                        <i data-lucide="lock" class="w-4 h-4 stroke-[2.2px]"></i>
-                                    </div>
-                                    <span class="text-[15px] font-semibold text-zinc-900 dark:text-white">Password</span>
+                            <div class="py-3.5 flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-3.5 shrink-0">
+                                    <span class="profile-flat-icon"><i data-lucide="lock" class="w-[19px] h-[19px] stroke-[1.8px]"></i></span>
+                                    <span class="text-[15px] font-medium text-zinc-900 dark:text-white">Password</span>
                                 </div>
                                 <input type="password" id="edit-pass" class="flex-1 min-w-0 bg-transparent text-[14.5px] text-zinc-600 dark:text-zinc-300 text-right outline-none focus:text-zinc-900 dark:focus:text-white placeholder-zinc-400 dark:placeholder-zinc-600 transition-colors" placeholder="Leave blank to keep">
                             </div>
 
-                            <button type="submit" class="w-full py-3.5 px-4 text-left text-[14.5px] font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 transition-colors flex items-center justify-between">
-                                <span>Save Profile Changes</span>
-                                <i data-lucide="check-circle-2" class="w-4.5 h-4.5"></i>
+                            <button type="submit" class="w-full py-3.5 text-left text-[14.5px] font-semibold text-emerald-700 dark:text-emerald-400 transition-opacity hover:opacity-80 flex items-center justify-between">
+                                <span class="pl-[38px]">Save Profile Changes</span>
+                                <i data-lucide="check-circle-2" class="w-4.5 h-4.5 text-zinc-900 dark:text-zinc-100"></i>
                             </button>
                         </form>
                     </div>
                     <div id="edit-profile-msg" class="text-[12px] font-medium mt-2 hidden text-center"></div>
                 </div>
 
-                <!-- MOBILE NOTIFICATIONS & ALERTS GROUP -->
+                <!-- NOTIFICATIONS & ALERTS -->
                 <div>
-                    <span class="profile-section-label">Notifications & Alerts</span>
-                    <div class="profile-group-card divide-y divide-zinc-100 dark:divide-zinc-800/70">
-                        <div onclick="window.requestBlockifyNotificationPermission && window.requestBlockifyNotificationPermission()" class="px-4 py-3.5 flex items-center justify-between cursor-pointer active:bg-zinc-50 dark:active:bg-zinc-800/40 transition-colors">
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="w-8 h-8 rounded-[10px] bg-rose-500 flex items-center justify-center text-white shrink-0 shadow-sm">
-                                    <i data-lucide="bell-ring" class="w-4 h-4 stroke-[2.2px]"></i>
-                                </div>
+                    <span class="profile-section-label">Notifications &amp; Alerts</span>
+                    <div class="profile-group-card divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+                        <div onclick="window.requestBlockifyNotificationPermission && window.requestBlockifyNotificationPermission()" class="py-3.5 flex items-center justify-between cursor-pointer transition-opacity active:opacity-70">
+                            <div class="flex items-center gap-3.5 min-w-0">
+                                <span class="profile-flat-icon"><i data-lucide="bell-ring" class="w-[19px] h-[19px] stroke-[1.8px]"></i></span>
                                 <div class="min-w-0">
-                                    <span class="block text-[15px] font-semibold text-zinc-900 dark:text-white leading-tight">Mobile Notifications</span>
+                                    <span class="block text-[15px] font-medium text-zinc-900 dark:text-white leading-tight">Mobile Notifications</span>
                                     <span id="profile-notif-status" class="block text-[12px] text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">Tap to enable device alerts</span>
                                 </div>
                             </div>
-                            <div id="notif-toggle-bg" class="w-[46px] h-[26px] rounded-full bg-zinc-300 dark:bg-zinc-700 relative transition-colors duration-300 flex items-center px-[3px] shrink-0">
-                                <div id="notif-toggle-thumb" class="w-[20px] h-[20px] bg-white rounded-full shadow-md transform transition-transform duration-300"></div>
+                            <div id="notif-toggle-bg" class="w-[44px] h-[25px] rounded-full bg-zinc-300 dark:bg-zinc-700 relative transition-colors duration-300 flex items-center px-[3px] shrink-0">
+                                <div id="notif-toggle-thumb" class="w-[19px] h-[19px] bg-white rounded-full shadow-sm transform transition-transform duration-300"></div>
                             </div>
                         </div>
 
-                        <button type="button" onclick="window.sendTestPwaNotification && window.sendTestPwaNotification()" class="w-full px-4 py-3.5 flex items-center justify-between text-left active:bg-zinc-50 dark:active:bg-zinc-800/40 transition-colors">
-                            <div class="flex items-center gap-3">
-                                <div class="w-8 h-8 rounded-[10px] bg-amber-500 flex items-center justify-center text-white shadow-sm">
-                                    <i data-lucide="send" class="w-4 h-4 stroke-[2.2px]"></i>
-                                </div>
-                                <span class="text-[15px] font-semibold text-zinc-900 dark:text-white">Send Test Notification</span>
+                        <button type="button" onclick="window.sendTestPwaNotification && window.sendTestPwaNotification()" class="w-full py-3.5 flex items-center justify-between text-left transition-opacity active:opacity-70">
+                            <div class="flex items-center gap-3.5">
+                                <span class="profile-flat-icon"><i data-lucide="send" class="w-[19px] h-[19px] stroke-[1.8px]"></i></span>
+                                <span class="text-[15px] font-medium text-zinc-900 dark:text-white">Send Test Notification</span>
                             </div>
                             <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-400"></i>
                         </button>
                     </div>
                 </div>
 
-                <!-- PREFERENCES & APPEARANCE -->
+                <!-- APPEARANCE -->
                 <div>
                     <span class="profile-section-label">Appearance</span>
-                    <div class="profile-group-card">
-                        <div onclick="toggleTheme()" class="px-4 py-3.5 flex items-center justify-between cursor-pointer active:bg-zinc-50 dark:active:bg-zinc-800/40 transition-colors">
-                            <div class="flex items-center gap-3">
-                                <div class="w-8 h-8 rounded-[10px] bg-indigo-500 flex items-center justify-center text-white shadow-sm">
-                                    <i data-lucide="moon" class="w-4 h-4 stroke-[2.2px]"></i>
-                                </div>
-                                <span class="text-[15px] font-semibold text-zinc-900 dark:text-white">Dark Mode</span>
+                    <div class="profile-group-card divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+                        <div onclick="toggleTheme()" class="py-3.5 flex items-center justify-between cursor-pointer transition-opacity active:opacity-70">
+                            <div class="flex items-center gap-3.5">
+                                <span class="profile-flat-icon"><i data-lucide="moon" class="w-[19px] h-[19px] stroke-[1.8px]"></i></span>
+                                <span class="text-[15px] font-medium text-zinc-900 dark:text-white">Dark Mode</span>
                             </div>
-                            <div id="theme-toggle-bg" class="w-[46px] h-[26px] rounded-full bg-zinc-300 dark:bg-zinc-700 relative transition-colors duration-300 flex items-center px-[3px]">
-                                <div id="theme-toggle-thumb" class="w-[20px] h-[20px] bg-white rounded-full shadow-md transform transition-transform duration-300"></div>
+                            <div id="theme-toggle-bg" class="w-[44px] h-[25px] rounded-full bg-zinc-300 dark:bg-zinc-700 relative transition-colors duration-300 flex items-center px-[3px]">
+                                <div id="theme-toggle-thumb" class="w-[19px] h-[19px] bg-white rounded-full shadow-sm transform transition-transform duration-300"></div>
+                            </div>
+                        </div>
+                        <div class="py-3.5 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3.5">
+                                <span class="profile-flat-icon font-bold text-[13px]">Aa</span>
+                                <span class="text-[15px] font-medium text-zinc-900 dark:text-white">MCQ Font Size</span>
+                            </div>
+                            <div id="profile-mcq-font-ctrl" class="flex items-center gap-1">
+                                <button type="button" data-scale="0.9" onclick="window.setMcqFontScale && window.setMcqFontScale(0.9)" class="px-2.5 py-1 rounded-full text-[12px] font-semibold text-zinc-500 dark:text-zinc-400 transition-all">S</button>
+                                <button type="button" data-scale="1" onclick="window.setMcqFontScale && window.setMcqFontScale(1)" class="px-2.5 py-1 rounded-full text-[12px] font-semibold text-zinc-500 dark:text-zinc-400 transition-all">M</button>
+                                <button type="button" data-scale="1.12" onclick="window.setMcqFontScale && window.setMcqFontScale(1.12)" class="px-2.5 py-1 rounded-full text-[12px] font-semibold text-zinc-500 dark:text-zinc-400 transition-all">L</button>
+                                <button type="button" data-scale="1.25" onclick="window.setMcqFontScale && window.setMcqFontScale(1.25)" class="px-2.5 py-1 rounded-full text-[12px] font-semibold text-zinc-500 dark:text-zinc-400 transition-all">XL</button>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- APP & SYSTEM ACTIONS -->
-                <div class="space-y-3 pb-6">
-                    <span class="profile-section-label">App & System</span>
-                    <div class="profile-group-card divide-y divide-zinc-100 dark:divide-zinc-800/70">
-                        <button type="button" onclick="clearCacheAndUpdateApp()" class="w-full px-4 py-3.5 flex items-center justify-between active:bg-zinc-50 dark:active:bg-zinc-800/40 transition-colors">
-                            <div class="flex items-center gap-3">
-                                <div class="w-8 h-8 rounded-[10px] bg-sky-500 flex items-center justify-center text-white shadow-sm">
-                                    <i data-lucide="refresh-cw" class="w-4 h-4 stroke-[2.2px]"></i>
-                                </div>
-                                <span class="text-[15px] font-semibold text-zinc-900 dark:text-white">Update App & Refresh Cache</span>
+                <!-- APP & SYSTEM -->
+                <div class="pb-6">
+                    <span class="profile-section-label">App &amp; System</span>
+                    <div class="profile-group-card divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+                        <button type="button" onclick="clearCacheAndUpdateApp()" class="w-full py-3.5 flex items-center justify-between transition-opacity active:opacity-70">
+                            <div class="flex items-center gap-3.5">
+                                <span class="profile-flat-icon"><i data-lucide="refresh-cw" class="w-[19px] h-[19px] stroke-[1.8px]"></i></span>
+                                <span class="text-[15px] font-medium text-zinc-900 dark:text-white">Update App &amp; Refresh Cache</span>
                             </div>
                             <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-400"></i>
                         </button>
 
-                        <button type="button" onclick="logOutUser()" class="w-full px-4 py-3.5 flex items-center justify-between active:bg-rose-50/70 dark:active:bg-rose-950/30 transition-colors">
-                            <div class="flex items-center gap-3">
-                                <div class="w-8 h-8 rounded-[10px] bg-rose-600 flex items-center justify-center text-white shadow-sm">
-                                    <i data-lucide="log-out" class="w-4 h-4 stroke-[2.2px]"></i>
-                                </div>
-                                <span class="text-[15px] font-semibold text-rose-600 dark:text-rose-400">Sign Out</span>
+                        <button type="button" onclick="logOutUser()" class="w-full py-3.5 flex items-center justify-between transition-opacity active:opacity-70">
+                            <div class="flex items-center gap-3.5">
+                                <span class="profile-flat-icon"><i data-lucide="log-out" class="w-[19px] h-[19px] stroke-[1.8px]"></i></span>
+                                <span class="text-[15px] font-medium text-zinc-900 dark:text-white">Sign Out</span>
                             </div>
-                            <i data-lucide="chevron-right" class="w-4 h-4 text-rose-400/70"></i>
+                            <i data-lucide="chevron-right" class="w-4 h-4 text-zinc-400"></i>
                         </button>
                     </div>
                 </div>
@@ -6240,73 +6383,6 @@ h1, h2, h3, h4, h5, h6, .font-display {
                             Begin Exam
                         </button>
                     </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ================= USMLEFY SCREEN ================= -->
-        <div id="screen-usmlefy" class="app-screen z-20 bg-gradient-to-b from-zinc-50 via-zinc-100 to-zinc-200 dark:from-[#09090b] dark:via-[#121214] dark:to-[#000000] overflow-hidden relative pb-0">
-            <!-- Premium Mesh / Orbs Background -->
-            <div class="absolute top-0 left-0 w-full h-[60vh] bg-gradient-to-b from-brand-blue/10 via-purple-500/5 to-transparent pointer-events-none z-0"></div>
-            <div class="absolute -top-32 -right-32 w-96 h-96 bg-brand-blue/20 rounded-full blur-[100px] pointer-events-none animate-pulse-glow z-0"></div>
-            
-            <!-- Welcome Onboarding Overlay (Firebase Tied) -->
-            <div id="usmlefy-welcome-overlay" class="absolute inset-0 z-50 bg-white/95 dark:bg-[#000000]/95 backdrop-blur-xl hidden flex-col items-center justify-center p-6 transition-all duration-500 opacity-0 transform scale-105 pointer-events-none">
-                <div class="max-w-sm w-full text-center">
-                    <div class="w-20 h-20 bg-gradient-to-tr from-brand-blue via-indigo-500 to-purple-500 rounded-[20px] p-[2px] mx-auto mb-6 shadow-2xl animate-float">
-                        <div class="w-full h-full bg-white dark:bg-[#121214] rounded-[18px] flex items-center justify-center">
-                            <h3 class="text-[28px] font-[1000] text-transparent bg-clip-text bg-gradient-to-r from-brand-blue to-purple-500 tracking-tighter">U</h3>
-                        </div>
-                    </div>
-                    <h2 class="text-3xl font-[1000] text-zinc-900 dark:text-white tracking-tight mb-3">Welcome to USMLEfy</h2>
-                    <p class="text-[13px] font-medium text-zinc-500 dark:text-zinc-400 leading-relaxed mb-8">
-                        Synchronize your UHS block exams with your USMLE Step 1 preparation. We've precisely mapped the official modular objectives to high-yield First Aid topics.
-                    </p>
-                    <button onclick="completeUsmlefyOnboarding()" class="w-full py-4 rounded-2xl bg-zinc-900 dark:bg-white text-white dark:text-black font-black text-[14px] shadow-xl card-press uppercase tracking-widest">
-                        Start Crosswalking
-                    </button>
-                    <button onclick="completeUsmlefyOnboarding()" class="mt-4 text-[11px] font-bold text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors uppercase tracking-widest">Skip for now</button>
-                </div>
-            </div>
-
-            <div class="w-full max-w-3xl mx-auto px-4 md:px-8 relative z-10 h-full flex flex-col pt-12 pb-24">
-                <div class="safe-pt pb-4 sticky top-0 z-30 bg-white/40 dark:bg-[#000000]/40 backdrop-blur-2xl border-b border-zinc-200/50 dark:border-zinc-800/50">
-                    <div class="flex items-center space-x-3 mb-2 px-1">
-                        <button onclick="goBack()" class="p-2 -ml-2 text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white transition-colors"><i data-lucide="chevron-left" class="w-6 h-6"></i></button>
-                        <h1 class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-brand-blue to-purple-500 tracking-tight">USMLEfy</h1>
-                    </div>
-                    <!-- Dynamic Description -->
-                    <p id="usmlefy-header-desc" class="text-[12px] font-medium text-zinc-600 dark:text-zinc-300 leading-relaxed mb-5 ml-2 pr-4 max-w-sm"></p>
-                    
-                    <!-- Capsule Filters -->
-                    <div class="flex flex-col gap-3 px-1">
-                        <div class="flex overflow-x-auto no-scrollbar space-x-2 pb-1 -mx-1 px-1" id="usmlefy-module-filters">
-                            <!-- Injected via JS -->
-                        </div>
-                        <div class="flex overflow-x-auto no-scrollbar space-x-2 pb-1 -mx-1 px-1" id="usmlefy-subject-filters">
-                            <!-- Injected via JS -->
-                        </div>
-                        <div class="flex overflow-x-auto no-scrollbar space-x-2 pb-2 -mx-1 px-1" id="usmlefy-topic-filters" style="display: none;">
-                            <!-- Injected via JS -->
-                        </div>
-                    </div>
-                </div>
-
-                <div id="usmlefy-list" class="space-y-4 mt-2 overflow-y-auto no-scrollbar flex-1 pb-40"></div>
-
-                <!-- Floating AI Generate Button -->
-                <div class="fixed bottom-6 left-0 right-0 px-4 md:px-8 z-40 pointer-events-none flex flex-col items-center gap-3">
-                    <div class="pointer-events-auto flex items-center gap-2 bg-white/90 dark:bg-black/90 backdrop-blur-xl border border-zinc-200 dark:border-zinc-800 rounded-full px-4 py-2 shadow-lg">
-                        <span class="text-[11px] font-bold text-zinc-500 uppercase tracking-widest">MCQs:</span>
-                        <select id="usmlefy-mcq-count" class="bg-transparent text-[13px] font-black outline-none text-zinc-900 dark:text-white cursor-pointer">
-                            <option value="10">10 Questions</option>
-                            <option value="15">15 Questions</option>
-                            <option value="20">20 Questions</option>
-                        </select>
-                    </div>
-                    <button onclick="generateUsmlefyMCQs()" class="pointer-events-auto bg-gradient-to-r from-brand-blue via-indigo-500 to-purple-500 text-white font-black text-[13px] px-6 py-4 rounded-full shadow-[0_10px_30px_rgba(99,102,241,0.4)] card-press flex items-center gap-2 uppercase tracking-widest hover:scale-105 transition-transform max-w-sm w-full justify-center">
-                        <svg class="w-5 h-5 shrink-0" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M 36 15 L 64 15 L 64 39 L 50 22 L 36 39 Z" fill="#ffffff"/><path d="M 36 85 L 64 85 L 64 61 L 50 78 L 36 61 Z" fill="#ffffff"/><path d="M 15 36 L 15 64 L 39 64 L 22 50 L 39 36 Z" fill="#d1fae5"/><path d="M 85 36 L 85 64 L 61 64 L 78 50 L 61 36 Z" fill="#d1fae5"/></svg> BlockifAI Board MCQs
-                    </button>
                 </div>
             </div>
         </div>
@@ -10937,9 +11013,10 @@ return null;
 
         function classifyMcqStatementLength(stmt) {
             const s = (stmt || '').trim();
-            const isClinicalLong = (s.length >= 220) || (s.split(/\.\s+/).length >= 3) || /(presents\s+with|history\s+of|examination\s+reveals|year-old|laboratory\s+findings|admitted\s+to)/i.test(s);
-            if (isClinicalLong || s.length >= 175) return 'long';
-            if (s.length >= 115) return 'medium';
+            const sentenceCount = s.split(/\.\s+/).length;
+            const isVeryLongVignette = (s.length >= 260) || (sentenceCount >= 4 && s.length >= 200);
+            if (isVeryLongVignette) return 'long';
+            if (s.length >= 135 || /(presents\s+with|history\s+of|examination\s+reveals|year-old|laboratory\s+findings|admitted\s+to)/i.test(s)) return 'medium';
             return 'short';
         }
 
@@ -11155,10 +11232,10 @@ return null;
                 if (hoursAgo < 24) score -= 20;
             }
 
-            // 2. Strongly prioritize large-statement clinical vignettes + adapt to weakness
-            if (item.lenTier === 'long') score += 28;
-            else if (item.lenTier === 'medium') score += 10;
-            else score -= 12;
+            // 2. Balanced statement-length weighting (long vignettes shown less often, not starved)
+            if (item.lenTier === 'long') score += 4;
+            else if (item.lenTier === 'medium') score += 14;
+            else score += 9;
 
             const ls = state.lengthStats[item.lenTier];
             if (ls && ls.a >= 3) {
@@ -11200,8 +11277,15 @@ return null;
             const state = getAlgoState();
             const isMcqMode = (appState.mode === 'mcqs');
 
-            // 1. Strict deduplication across entire raw pool + metadata extraction
+            // 1. Strict deduplication across entire raw pool (ID + normalized stem fingerprint + concept-answer key)
+            const stopWords = new Set(['the','and','for','with','that','this','from','which','following','most','likely','best','what','who','are','was','were','has','have','had','been','his','her','their','patient','presents','history','year','old','man','woman','boy','girl']);
+            const buildStemFingerprint = (txt) => {
+                const toks = String(txt || '').toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').split(/\s+/).filter(w => w.length > 2 && !stopWords.has(w));
+                return toks.slice(0, 18).join(' ');
+            };
             const itemById = new Map();
+            const seenFingerprints = new Set();
+            const seenConceptAnswers = new Set();
             const analyzed = [];
             rawItems.forEach(q => {
                 if (!q) return;
@@ -11213,6 +11297,19 @@ return null;
                     stmt = cleanMCQStatement(stmt);
                     q.statement = stmt;
                 }
+
+                // Filter out duplicate or near-identical questions asking the exact same thing
+                const ansTxt = (q.options && typeof q.correctOptionIndex === 'number' && q.options[q.correctOptionIndex])
+                    ? String(q.options[q.correctOptionIndex]).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+                    : '';
+                const stemFp = buildStemFingerprint(stmt);
+                if (isMcqMode && stemFp.length >= 24 && seenFingerprints.has(stemFp)) return;
+                const rawConcept = q.coreConcept ? q.coreConcept.toLowerCase().trim() : '';
+                const conceptAnsKey = (rawConcept && ansTxt) ? `${rawConcept}::${ansTxt}` : '';
+                if (isMcqMode && conceptAnsKey && seenConceptAnswers.has(conceptAnsKey)) return;
+
+                if (stemFp.length >= 24) seenFingerprints.add(stemFp);
+                if (conceptAnsKey) seenConceptAnswers.add(conceptAnsKey);
 
                 const lenTier = classifyMcqStatementLength(stmt);
 
@@ -11229,11 +11326,8 @@ return null;
                     }
                 }
 
-                const rawConcept = q.coreConcept ? q.coreConcept.toLowerCase().trim() : '';
                 const conceptKey = rawConcept ? rawConcept.replace(/[^a-z0-9]+/g, '_').slice(0, 40) : '';
-                const dedupConcept = rawConcept || ((q.options && typeof q.correctOptionIndex === 'number' && q.options[q.correctOptionIndex])
-                    ? (q.tag || '') + '::' + String(q.options[q.correctOptionIndex]).toLowerCase().trim()
-                    : qId);
+                const dedupConcept = rawConcept || (ansTxt ? (q.tag || '') + '::' + ansTxt : qId);
                 const diffKey = (q.difficulty || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 20);
                 const catKey = (q.category || 'General').trim();
 
@@ -11278,10 +11372,10 @@ return null;
                 const mAcc = ls.medium.a >= 3 ? (ls.medium.c / ls.medium.a) : 0.75;
                 const lAcc = ls.long.a >= 3 ? (ls.long.c / ls.long.a) : 0.75;
 
-                // Base weights: 65% long clinical vignettes, 25% medium, 10% short
-                let wLong = 0.65 + (lAcc < 0.65 ? 0.10 : 0);
-                let wMed = 0.25 + (mAcc < 0.65 ? 0.05 : 0);
-                let wShort = 0.10 + (sAcc < 0.65 ? 0.04 : 0);
+                // Base weights: 25% long clinical vignettes, 45% medium, 30% short
+                let wLong = 0.25 + (lAcc < 0.65 ? 0.08 : 0);
+                let wMed = 0.45 + (mAcc < 0.65 ? 0.05 : 0);
+                let wShort = 0.30 + (sAcc < 0.65 ? 0.05 : 0);
                 const wSum = wLong + wMed + wShort;
 
                 const longTarget = Math.round(targetSize * (wLong / wSum));
@@ -11341,8 +11435,20 @@ return null;
                     pickFromRemaining(null, targetSetSize - currentSet.length, false);
                 }
 
-                // Interleave statement lengths naturally inside the set
-                currentSet.sort(() => Math.random() - 0.5);
+                // Default-shuffle newly formed set items using a stable per-scope seed, then lock permanently
+                if (isMcqMode) {
+                    const rng = (typeof makeSeededRng === 'function') ? makeSeededRng(`${scopeKey || 'default'}_set_${sIdx}`) : Math.random;
+                    for (let k = currentSet.length - 1; k > 0; k--) {
+                        const r = Math.floor(rng() * (k + 1));
+                        [currentSet[k], currentSet[r]] = [currentSet[r], currentSet[k]];
+                    }
+                    if (scopeKey) {
+                        if (!state.lockedSets[scopeKey]) state.lockedSets[scopeKey] = {};
+                        state.lockedSets[scopeKey][String(sIdx)] = currentSet.map(q => getCanonicalMcqId(q)).filter(Boolean);
+                    }
+                } else {
+                    currentSet.sort(() => Math.random() - 0.5);
+                }
                 finalSets[sIdx] = currentSet;
             }
 
@@ -11357,6 +11463,12 @@ return null;
 
             return finalSets.filter(s => s.length > 0);
         }
+
+        try {
+            if (typeof auth !== 'undefined' && auth.setPersistence && typeof firebase !== 'undefined' && firebase.auth && firebase.auth.Auth) {
+                auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+            }
+        } catch (e) {}
 
         auth.onAuthStateChanged((user) => {
             const sharedCode = extractSharedMcqCodeFromUrl();
@@ -11999,28 +12111,56 @@ return null;
         }
 
         async function logOutUser() {
-            showLoader("Signing out...");
-            localStorage.removeItem('pharma_special_active');
-            localStorage.removeItem('forensics_special_active');
-            appState.isPharmaSpecial = false;
-            appState.isForensicsSpecial = false;
-            if (appState.isGuest) {
-                try {
-                    if (window.caches) {
-                        const cacheKeys = await caches.keys();
-                        for (let key of cacheKeys) { await caches.delete(key); }
-                    }
+            if (window._isLoggingOut) return;
+            window._isLoggingOut = true;
+            try { showLoader("Signing out..."); } catch (e) {}
+
+            // Immediately close any open overlays/drawer so UI cannot stay blocked
+            try { toggleDrawer(false); } catch (e) {}
+            try { document.documentElement.classList.remove('drawer-open'); document.body.classList.remove('drawer-open'); } catch (e) {}
+
+            const uid = (appState && appState.currentUser && appState.currentUser.uid) || localStorage.getItem('blockify_last_uid');
+            const targetUrl = window.location.pathname || '/';
+            let redirected = false;
+            const doRedirect = () => {
+                if (redirected) return;
+                redirected = true;
+                try { window.location.replace(targetUrl); } catch (e) { window.location.href = targetUrl; }
+            };
+            // Failsafe redirect so logout can never freeze even offline or if Firebase hangs
+            const safetyTimer = setTimeout(doRedirect, 1400);
+
+            try {
+                localStorage.removeItem('pharma_special_active');
+                localStorage.removeItem('forensics_special_active');
+                localStorage.removeItem('guest_active');
+                localStorage.removeItem('blockify_last_uid');
+                if (uid) localStorage.removeItem('blockify_offline_userData_' + uid);
+                sessionStorage.clear();
+                appState.isPharmaSpecial = false;
+                appState.isForensicsSpecial = false;
+                appState.currentUser = null;
+                appState.userData = null;
+
+                const timeoutPromise = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+                if (appState.isGuest) {
                     localStorage.clear();
-                    sessionStorage.clear();
-                    indexedDB.deleteDatabase("ModMedicalisCache");
-                } catch(e) {}
-                window.location.href = window.location.pathname;
-            } else {
-                if (typeof auth !== 'undefined' && auth.signOut) {
-                    auth.signOut().then(() => { window.location.href = window.location.pathname; }).catch(() => { window.location.href = window.location.pathname; });
-                } else {
-                    window.location.href = window.location.pathname;
+                    if (window.indexedDB) {
+                        try { indexedDB.deleteDatabase("ModMedicalisCache"); } catch (e) {}
+                    }
+                    if (window.caches) {
+                        await Promise.race([
+                            caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k).catch(() => {})))).catch(() => {}),
+                            timeoutPromise(900)
+                        ]);
+                    }
+                } else if (typeof auth !== 'undefined' && auth.signOut) {
+                    await Promise.race([auth.signOut().catch(() => {}), timeoutPromise(1000)]);
                 }
+            } catch (e) {
+            } finally {
+                clearTimeout(safetyTimer);
+                doRedirect();
             }
         }
 
@@ -12392,6 +12532,7 @@ const OFFICIAL_SUBJECT_BOOKS = {
     biochemistry: "Lippincott Illustrated Reviews: Biochemistry",
     pharmacology: "Katzung's Basic and Clinical Pharmacology",
     pathology: "Robbins and Cotran Pathologic Basis of Disease",
+    forensic: "NRA Forensic Medicine (Naseeb R. Awan)",
     behavioural: "A Handbook of Behavioural Sciences by Mowadat H. Rana",
     community: "K. Park's Textbook of Preventive and Social Medicine",
     surgery: "Bailey & Love's Short Practice of Surgery",
@@ -12407,33 +12548,39 @@ function getOfficialBookNameForMcq(q = null, fallbackSubject = '') {
             if (mapped) candidates.push(mapped);
         }
         if (q.richData && q.richData.subject) candidates.push(String(q.richData.subject));
+        if (q.category) candidates.push(String(q.category));
+        if (q.module) candidates.push(String(q.module));
     }
     if (fallbackSubject) candidates.push(String(fallbackSubject));
     if (appState && appState.context && appState.context.subject) {
         candidates.push(String(appState.context.subject));
     }
+    if (appState && appState.context && appState.context.module) {
+        candidates.push(String(appState.context.module));
+    }
 
-    // 1. Match explicit subject name (order matters: embryo/histo before anatomy; community/surgery before medicine)
+    // 1. Match explicit subject name (order matters: pathology/forensic explicitly separated; embryo/histo before anatomy; community/surgery before medicine)
     for (const raw of candidates) {
         const s = raw.toLowerCase().trim();
         if (!s || s === 'past paper' || s === 'question bank' || s === 'general core') continue;
+        if (s.includes('patho') || s.includes('general pathology') || s.includes('systemic pathology') || s.includes('robbins')) return OFFICIAL_SUBJECT_BOOKS.pathology;
+        if (s.includes('forensic') || s.includes('toxicolog')) return OFFICIAL_SUBJECT_BOOKS.forensic;
         if (s.includes('embryo')) return OFFICIAL_SUBJECT_BOOKS.embryology;
         if (s.includes('histo')) return OFFICIAL_SUBJECT_BOOKS.histology;
         if (s.includes('gross anatomy') || s.includes('anatomy')) return OFFICIAL_SUBJECT_BOOKS.anatomy;
         if (s.includes('physio')) return OFFICIAL_SUBJECT_BOOKS.physiology;
         if (s.includes('biochem')) return OFFICIAL_SUBJECT_BOOKS.biochemistry;
         if (s.includes('pharma')) return OFFICIAL_SUBJECT_BOOKS.pharmacology;
-        if (s.includes('patho')) return OFFICIAL_SUBJECT_BOOKS.pathology;
         if (s.includes('behavio')) return OFFICIAL_SUBJECT_BOOKS.behavioural;
         if (s.includes('community') || s.includes('preventive') || s.includes('public health')) return OFFICIAL_SUBJECT_BOOKS.community;
         if (s.includes('surgery') || s.includes('surgical') || s.includes('neurosurgery') || s.includes('orthop')) return OFFICIAL_SUBJECT_BOOKS.surgery;
         if (s.includes('medicine') && !s.includes('forensic') && !s.includes('community')) return OFFICIAL_SUBJECT_BOOKS.medicine;
     }
 
-    // 2. Fallback: Infer from LO tag code (e.g. "F2-M-001" -> Medicine, "EnR-Ph-002" -> Pharmacology)
+    // 2. Fallback: Infer from LO tag code (e.g. "F2-M-001" -> Medicine, "GP-PA-001" -> Pathology, "FM-001" -> Forensic)
     const tag = q && q.tag ? String(q.tag).trim().toUpperCase() : '';
     if (tag) {
-        const codeMatch = tag.match(/^[A-Z0-9]+-([A-Z]{1,3})-\d+/i);
+        const codeMatch = tag.match(/^[A-Z0-9]+-([A-Z]{1,4})-\d+/i);
         if (codeMatch) {
             const sym = codeMatch[1].toUpperCase();
             if (sym === 'A' || sym === 'AG') return OFFICIAL_SUBJECT_BOOKS.anatomy;
@@ -12443,7 +12590,8 @@ function getOfficialBookNameForMcq(q = null, fallbackSubject = '') {
                 return sym === 'PH' ? OFFICIAL_SUBJECT_BOOKS.pharmacology : OFFICIAL_SUBJECT_BOOKS.physiology;
             }
             if (sym === 'B' || sym === 'BC') return OFFICIAL_SUBJECT_BOOKS.biochemistry;
-            if (sym === 'PA') return OFFICIAL_SUBJECT_BOOKS.pathology;
+            if (sym === 'PA' || sym === 'GP' || sym === 'PATH') return OFFICIAL_SUBJECT_BOOKS.pathology;
+            if (sym === 'FM' || sym === 'FOR') return OFFICIAL_SUBJECT_BOOKS.forensic;
             if (sym === 'BS' || sym === 'BE') return OFFICIAL_SUBJECT_BOOKS.behavioural;
             if (sym === 'CM' || sym === 'PM') return OFFICIAL_SUBJECT_BOOKS.community;
             if (sym === 'S' || sym === 'SU' || sym === 'GS') return OFFICIAL_SUBJECT_BOOKS.surgery;
@@ -12456,9 +12604,22 @@ function getOfficialBookNameForMcq(q = null, fallbackSubject = '') {
 
 window.overrideCitationBookName = function(citationText, q = null) {
     if (!citationText) return '';
-    const officialBook = getOfficialBookNameForMcq(q);
+    let officialBook = getOfficialBookNameForMcq(q);
     let out = String(citationText).trim();
+    // Guard against Pathology / General Pathology erroneously citing NRA Forensic Medicine
+    const ctxBlob = [
+        q && q.subject, q && q.category, q && q.module, q && q.tag,
+        q && q.richData && q.richData.subject,
+        appState && appState.context && appState.context.subject,
+        appState && appState.context && appState.context.module
+    ].filter(Boolean).join(' ').toLowerCase();
+    if (!officialBook && ctxBlob.includes('patho')) {
+        officialBook = OFFICIAL_SUBJECT_BOOKS.pathology;
+    }
     if (!officialBook) return out;
+    if (officialBook === OFFICIAL_SUBJECT_BOOKS.pathology && /\b(nra|naseeb|forensic\s+medicine)\b/i.test(out)) {
+        out = out.replace(/(?:NRA\s*[-—:]?\s*)?(?:Naseeb\s+R\.?\s*Awan(?:'s)?\s*)?(?:Principles\s+(?:&|and)\s+Practice\s+of\s+)?(?:NRA\s+)?Forensic\s+Medicine/gi, officialBook);
+    }
 
     // Case 1: Format: In book "Old Name", Page 31 ...
     if (/In\s+book\s+"[^"]+"/i.test(out)) {
@@ -14387,7 +14548,6 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
             if (screenId === 'saved_mcqs') renderSavedMCQs();
             if (screenId === 'blocki_decks') renderBlockiDecks();
             if (screenId === 'past_papers') renderPastPapers();
-            if (screenId === 'usmlefy') renderUsmlefy();
             if (screenId === 'notifications_inbox') renderNotificationsInboxFeed(appState.currentUser ? appState.currentUser.uid : null);
             if (screenId === 'ospe_hub') renderOspeHub();
             if (screenId === 'ospe_cards') renderOspeCard();
@@ -18334,7 +18494,16 @@ Return ONLY valid JSON:
             const heroName = document.getElementById('profile-hero-name');
             const heroSub = document.getElementById('profile-hero-sub');
             if (heroName) {
-                heroName.innerText = appState.userData ? (appState.userData.fullName || 'Student Account') : 'Student Account';
+                const rawFullName = appState.userData ? (appState.userData.fullName || 'Student Account') : 'Student Account';
+                heroName.innerText = rawFullName;
+                const nameParts = rawFullName.trim().split(/\s+/).filter(Boolean);
+                const initials = nameParts.length >= 2
+                    ? (nameParts[0][0] + nameParts[1][0]).toUpperCase()
+                    : rawFullName.trim().slice(0, 2).toUpperCase() || 'ST';
+                const heroInit = document.getElementById('profile-hero-initials');
+                if (heroInit) heroInit.innerText = initials;
+                const drwInit = document.getElementById('drawer-avatar-initials');
+                if (drwInit) drwInit.innerText = initials;
             }
             if (heroSub) {
                 const tierLabel = typeof getTierDisplayName === 'function' ? getTierDisplayName() : 'Ultimate';
@@ -18883,8 +19052,14 @@ Return ONLY valid JSON:
                         const scopeKey = appState.currentScopeKey || getScopeKeyForSession();
                         lockAdaptiveSetPartition(scopeKey, selectedSet.originalSetIndex, setItems);
                     }
-                    // Fresh balanced shuffle across A-E for this session (options + explanations stay locked)
-                    setItems = shuffleSessionQuestionsBalanced(setItems);
+                    // Keep locked set order consistent by default; shuffle order & options only if user toggled Shuffle on Reattempt
+                    if (window._shuffleOnReattempt) {
+                        for (let i = setItems.length - 1; i > 0; i--) {
+                            const j = Math.floor(Math.random() * (i + 1));
+                            [setItems[i], setItems[j]] = [setItems[j], setItems[i]];
+                        }
+                        setItems = shuffleSessionQuestionsBalanced(setItems);
+                    }
                 }
                 appState.sessionQuestions = setItems;
                 appState.currentQuestionIndex = 0;
@@ -19577,7 +19752,7 @@ Return ONLY valid JSON:
                 const bodyPart = parts.join(':').trim();
                 formattedText = `<span class="block font-bold text-zinc-900 dark:text-white mb-2">${titlePart}</span><span class="text-zinc-600 dark:text-zinc-400">${bodyPart}</span>`;
             } else {
-                formattedText = `<span class="text-zinc-600 dark:text-zinc-400">${text}</span>`;
+                formattedText = `<span class="text-zinc-600 dark:text-zinc-400">${formattedText}</span>`;
             }
 
             content.innerHTML = formattedText;
@@ -23256,417 +23431,6 @@ RULES:
             };
         }
 
-        // ================= USMLEFY SYSTEM =================
-        let USMLEFY_CACHE = {};
-        let usmlefyState = { module: 'All', subject: 'All', topic: 'All' };
-
-        window.completeUsmlefyOnboarding = async function() {
-            const overlay = document.getElementById('usmlefy-welcome-overlay');
-            if (overlay) {
-                overlay.classList.remove('opacity-100', 'scale-100', 'pointer-events-auto');
-                overlay.classList.add('opacity-0', 'scale-105', 'pointer-events-none');
-                setTimeout(() => {
-                    overlay.classList.replace('flex', 'hidden');
-                }, 500);
-            }
-            if (appState.currentUser && !appState.isGuest) {
-                appState.userData.usmlefyOnboarded = true;
-                await updateUserDoc({ usmlefyOnboarded: true }).catch(e => console.warn(e));
-            }
-        };
-
-        window.setUsmlefyFilter = function(type, value) {
-            usmlefyState[type] = value;
-            if (type === 'module') {
-                usmlefyState.subject = 'All'; // Automatically reset nested subject
-                usmlefyState.topic = 'All';
-            }
-            if (type === 'subject') {
-                usmlefyState.topic = 'All';
-            }
-            renderUsmlefy();
-        };
-
-        async function openUsmlefy() {
-            if (appState.isGuest) { 
-                showGuestUpgradeModal(); 
-                return; 
-            }
-            
-            const year = appState.academicYear;
-            if (!['3rd', '4th', '5th'].includes(year)) {
-                alert("USMLEfy integration is currently mapped for 3rd Year MBBS curriculum onward.");
-                return;
-            }
-
-            usmlefyState = { module: 'All', subject: 'All', topic: 'All' }; // Reset filters on entry
-            navigate('usmlefy');
-            
-            // Trigger Firebase-tied Animated Welcome Screen
-            const overlay = document.getElementById('usmlefy-welcome-overlay');
-            if (overlay && (!appState.userData || !appState.userData.usmlefyOnboarded)) {
-                overlay.classList.replace('hidden', 'flex');
-                setTimeout(() => {
-                    overlay.classList.remove('opacity-0', 'scale-105', 'pointer-events-none');
-                    overlay.classList.add('opacity-100', 'scale-100', 'pointer-events-auto');
-                }, 50);
-            }
-            
-            showLoader("Fetching USMLEfy Crosswalk...");
-
-            const blockToNum = { 'I':1, 'II':2, 'III':3, 'IV':4, 'V':5, 'VI':6, 'VII':7, 'VIII':8, 'IX':9, 'X':10, 'XI':11, 'XII':12, 'XIII':13, 'XIV':14, 'XV':15 };
-            const block = String(appState.academicBlock).toUpperCase().trim();
-            const bNum = blockToNum[block] || block;
-
-            try {
-                if (!USMLEFY_CACHE[bNum]) {
-                    const timestamp = new Date().getTime();
-                    const url = `https://raw.githubusercontent.com/pulstyle02-maker/Checkout-page/main/usmlefyb${bNum}.json?nocache=${timestamp}`;
-                    
-                    const res = await fetch(url, { cache: 'no-store' });
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                    const data = await res.json();
-                    
-                    USMLEFY_CACHE[bNum] = data.uhsToFirstAid || [];
-                }
-                renderUsmlefy();
-            } catch (err) {
-                console.error("USMLEfy Failure:", err);
-                document.getElementById('usmlefy-list').innerHTML = `
-                    <div class="text-center p-8 bg-rose-50 dark:bg-rose-950/20 border border-rose-200/50 dark:border-rose-900/50 rounded-[24px] shadow-sm mt-4">
-                        <i data-lucide="alert-triangle" class="w-10 h-10 mx-auto text-rose-500 mb-3 animate-pulse"></i>
-                        <p class="text-rose-500 font-bold mb-2">Failed to load USMLEfy integration.</p>
-                        <p class="text-[11px] text-rose-400 font-medium leading-relaxed">The crosswalk data for this block may not be uploaded yet or your connection dropped.</p>
-                    </div>
-                `;
-                lucide.createIcons();
-            } finally {
-                hideLoader();
-            }
-        }
-
-        window.generateUsmlefyMCQs = async function() {
-            const blockToNum = { 'I':1, 'II':2, 'III':3, 'IV':4, 'V':5, 'VI':6, 'VII':7, 'VIII':8, 'IX':9, 'X':10, 'XI':11, 'XII':12, 'XIII':13, 'XIV':14, 'XV':15 };
-            const block = String(appState.academicBlock).toUpperCase().trim();
-            const bNum = blockToNum[block] || block;
-            const rawData = USMLEFY_CACHE[bNum] || [];
-            
-            let filteredData = rawData;
-            if (usmlefyState.module !== 'All') filteredData = filteredData.filter(i => i.uhsModule === usmlefyState.module);
-            if (usmlefyState.subject !== 'All') filteredData = filteredData.filter(i => i.uhsSubject === usmlefyState.subject);
-
-            let allTopics = new Set();
-            filteredData.forEach(item => {
-                if (item.firstAidTopicsToStudy) item.firstAidTopicsToStudy.forEach(t => allTopics.add(t));
-            });
-
-            const topicList = Array.from(allTopics);
-            if (topicList.length === 0) {
-                alert("No specific First Aid topics found to generate questions from.");
-                return;
-            }
-
-            // Cap the input topics so we don't exceed token limits wildly
-            const sampledTopics = topicList.slice(0, 15).join(', ');
-
-            showLoader("Synthesizing UWorld-style MCQs...");
-
-            try {
-                if (!window.GEMINI_API_KEY) {
-                    const doc = await db.collection("system_config").doc("ai").get();
-                    if (doc.exists && doc.data().gemini_key) {
-                        window.GEMINI_API_KEY = doc.data().gemini_key.trim();
-                    } else {
-                        throw new Error("AI Key missing.");
-                    }
-                }
-
-                // High-yield NBME / UWorld Step 1 clinical vignette prompt
-                const prompt = `Generate exactly 10 authentic USMLE Step 1 / UWorld / NBME-level multiple choice questions based on these First Aid topics: ${sampledTopics}.
-REQUIREMENTS:
-1. Each question must be a detailed, challenging clinical vignette (patient age, presentation, vitals, physical exam, relevant lab values or imaging descriptors, and multi-step reasoning).
-2. Do NOT write simple recall questions. Test mechanisms of action, pathophysiology, biochemical pathways, or microscopic findings.
-3. Provide 5 distinct options (A through E).
-4. Provide comprehensive explanations for why the correct answer is right and why each distractor is incorrect.
-5. Return STRICTLY a valid JSON object matching this structure:
-{
-  "questions": [
-    {
-      "statement": "A 45-year-old male presents with...",
-      "options": ["Option A", "Option B", "Option C", "Option D", "Option E"],
-      "correctOptionIndex": 2,
-      "optionExplanations": ["Why A is wrong", "Why B is wrong", "Why C is correct", "Why D is wrong", "Why E is wrong"],
-      "tag": "USMLE Step 1",
-      "subject": "USMLE Board Prep"
-    }
-  ]
-}`;
-
-                // Active Groq models for structured generation
-                const fastModels = ["openai/gpt-oss-120b", "qwen/qwen3.6-27b", "llama-3.3-70b-versatile"];
-                let response = null;
-                let lastError = "";
-
-                for (const model of fastModels) {
-                    try {
-                        response = await fetch(`https://api.groq.com/openai/v1/chat/completions`, {
-                            method: "POST",
-                            headers: { 
-                                "Content-Type": "application/json",
-                                "Authorization": `Bearer ${window.GEMINI_API_KEY}`
-                            },
-                            body: JSON.stringify({
-                                model: model,
-                                messages: [{
-                                    role: "system", 
-                                    content: "You are a medical API. Output ONLY valid JSON. Keep option explanations concise to preserve tokens."
-                                }, {
-                                    role: "user", 
-                                    content: prompt
-                                }],
-                                temperature: 0.2,
-                                response_format: { type: "json_object" } // Enforce JSON Object
-                            })
-                        });
-                        
-                        if (response.ok) break;
-                        const err = await response.json().catch(() => ({}));
-                        lastError = err.error?.message || `HTTP ${response.status}`;
-                    } catch (e) {
-                        lastError = e.message;
-                    }
-                }
-
-                if (!response || !response.ok) {
-                    throw new Error(lastError || "Failed to connect to AI server.");
-                }
-                const d = await response.json();
-                let text = d.choices?.[0]?.message?.content || "";
-                
-                text = text.replace(/```json/gi, "").replace(/```/g, "").trim();
-                
-                // Smart Token-Cutoff Auto-Repair
-                if (!text.endsWith('}')) {
-                    const lastBrace = text.lastIndexOf('}');
-                    if (lastBrace !== -1) {
-                        text = text.substring(0, lastBrace + 1) + ']}';
-                    }
-                }
-                
-                let generatedQuestions = [];
-                try {
-                    const parsedData = JSON.parse(text);
-                    if (parsedData.questions && Array.isArray(parsedData.questions)) {
-                        generatedQuestions = parsedData.questions;
-                    } else if (Array.isArray(parsedData)) {
-                        generatedQuestions = parsedData; 
-                    }
-                } catch (parseErr) {
-                    // Ultimate failsafe regex extraction
-                    const objMatches = text.match(/\{[\s\S]*?"statement"[\s\S]*?"optionExplanations"[\s\S]*?\}/g);
-                    if (objMatches) {
-                        generatedQuestions = objMatches.map(str => {
-                            try { return JSON.parse(str); } catch(err) { return null; }
-                        }).filter(Boolean);
-                    } else {
-                        throw parseErr;
-                    }
-                }
-
-                if (!Array.isArray(generatedQuestions) || generatedQuestions.length === 0) {
-                    throw new Error("Failed to parse MCQs correctly.");
-                }
-
-                // Append unique IDs so they can be bookmarked properly
-                generatedQuestions = generatedQuestions.map((q, i) => {
-                    return {
-                        ...q,
-                        id: 'usmlefy_' + Date.now() + '_' + i,
-                        module: usmlefyState.module || "USMLEfy Mode"
-                    };
-                });
-
-                // Push this generation to the AI Chat History for later review!
-                if (!appState.aiSessions) appState.aiSessions = [];
-                const newUsmleSession = {
-                    id: 'usmlefy_sess_' + Date.now(),
-                    title: 'USMLEfy Gen: ' + sampledTopics.substring(0, 20) + '...',
-                    type: 'usmlefy',
-                    updatedAt: Date.now(),
-                    data: generatedQuestions
-                };
-                appState.aiSessions.unshift(newUsmleSession);
-                if (appState.currentUser && !appState.isGuest) {
-                    updateUserDoc({ aiSessions: appState.aiSessions }).catch(e => console.warn(e));
-                }
-
-                appState.context.module = "USMLEfy Step 1 Boards";
-                appState.context.subject = usmlefyState.subject !== "All" ? usmlefyState.subject : "Comprehensive";
-                appState.isBlockMock = false;
-                appState.mode = 'mcqs';
-                appState.sessionConfig.mode = 'Practice';
-                appState.sessionConfig.useBubbleSheet = false;
-                
-                appState.sessionQuestions = generatedQuestions;
-                appState.mcqSessionQuestions = generatedQuestions;
-                appState.currentQuestionIndex = 0;
-                appState.currentMcqIndex = 0;
-                appState.mcqHistory = {};
-                appState.mcqSelectedOptionIndex = null;
-                appState.mcqIsSubmitted = false;
-                appState.sessionStats = { correct: 0, incorrect: 0 };
-                
-                hideLoader();
-                navigate('mcq_screen');
-
-            } catch (err) {
-                console.error(err);
-                hideLoader();
-                alert("Failed to generate board questions: " + err.message);
-            }
-        };
-
-        function renderUsmlefy() {
-            const blockToNum = { 'I':1, 'II':2, 'III':3, 'IV':4, 'V':5, 'VI':6, 'VII':7, 'VIII':8, 'IX':9, 'X':10, 'XI':11, 'XII':12, 'XIII':13, 'XIV':14, 'XV':15 };
-            const block = String(appState.academicBlock).toUpperCase().trim();
-            const bNum = blockToNum[block] || block;
-            const container = document.getElementById('usmlefy-list');
-            const modFiltersContainer = document.getElementById('usmlefy-module-filters');
-            const subFiltersContainer = document.getElementById('usmlefy-subject-filters');
-            
-            const rawData = USMLEFY_CACHE[bNum] || [];
-            
-            if (rawData.length === 0) {
-                 container.innerHTML = `
-                    <div class="text-center p-10 bg-white/50 dark:bg-[#121212]/50 backdrop-blur-xl border border-zinc-200/50 dark:border-zinc-800/50 rounded-[32px] shadow-sm mt-4 relative z-10">
-                        <div class="w-16 h-16 bg-gradient-to-tr from-brand-blue/20 to-purple-500/20 rounded-[20px] flex items-center justify-center mx-auto mb-5 border border-brand-blue/10">
-                            <i data-lucide="link-2-off" class="w-7 h-7 text-indigo-500"></i>
-                        </div>
-                        <h3 class="font-black text-[18px] text-zinc-900 dark:text-white mb-2 tracking-tight">No Crosswalk Data</h3>
-                        <p class="text-[13px] text-zinc-500 dark:text-zinc-400 font-medium">We haven't mapped this block to First Aid yet.</p>
-                    </div>`;
-                 modFiltersContainer.innerHTML = '';
-                 subFiltersContainer.innerHTML = '';
-                 lucide.createIcons();
-                 return;
-            }
-
-            // Extract Unique Filter Architectures
-            const uniqueModules = ['All', ...new Set(rawData.map(i => i.uhsModule))];
-            
-            let filteredData = rawData;
-            if (usmlefyState.module !== 'All') {
-                filteredData = filteredData.filter(i => i.uhsModule === usmlefyState.module);
-            }
-            
-            const uniqueSubjects = ['All', ...new Set(filteredData.map(i => i.uhsSubject))];
-            if (usmlefyState.subject !== 'All') {
-                filteredData = filteredData.filter(i => i.uhsSubject === usmlefyState.subject);
-            }
-
-            // Map UI Interactive Module Capsules
-            modFiltersContainer.innerHTML = uniqueModules.map(m => {
-                const isActive = usmlefyState.module === m;
-                const cls = isActive 
-                    ? 'bg-zinc-900 dark:bg-white text-white dark:text-black font-extrabold shadow-md' 
-                    : 'bg-white/60 dark:bg-[#18181b]/60 backdrop-blur-md text-zinc-600 dark:text-zinc-400 font-bold border border-zinc-200 dark:border-zinc-800 hover:bg-white dark:hover:bg-[#2A2C31]';
-                return `<button onclick="setUsmlefyFilter('module', '${safeStr(m)}')" class="px-4 py-2 rounded-full text-[12px] whitespace-nowrap transition-all duration-300 card-press ${cls}">${m}</button>`;
-            }).join('');
-
-            // Map UI Interactive Subject Capsules
-            if (uniqueSubjects.length > 1) {
-                subFiltersContainer.innerHTML = uniqueSubjects.map(s => {
-                    const isActive = usmlefyState.subject === s;
-                    const cls = isActive 
-                        ? 'bg-gradient-to-r from-brand-blue to-indigo-500 text-white font-extrabold shadow-md border-transparent' 
-                        : 'bg-transparent text-zinc-500 dark:text-zinc-400 font-bold border border-zinc-300/50 dark:border-zinc-700/50 hover:bg-zinc-100 dark:hover:bg-zinc-800/50';
-                    return `<button onclick="setUsmlefyFilter('subject', '${safeStr(s)}')" class="px-4 py-1.5 rounded-full text-[11px] whitespace-nowrap transition-all duration-300 card-press ${cls}">${s}</button>`;
-                }).join('');
-                subFiltersContainer.style.display = 'flex';
-            } else {
-                subFiltersContainer.style.display = 'none';
-            }
-
-            // Fallback for empty filter combination
-            if (filteredData.length === 0) {
-                 container.innerHTML = `<p class="text-center text-zinc-500 font-bold py-10 relative z-10">No items match your filter criteria.</p>`;
-                 lucide.createIcons();
-                 return;
-            }
-
-            // High-End Awwwards/Figma Styled List Mapping
-            const descLabel = document.getElementById('usmlefy-header-desc');
-            if (descLabel) {
-                descLabel.innerText = `Find the topics that overlap between the UHS block ${appState.academicBlock} curriculum & USMLE Step 1 to synchronize your study routine.`;
-            }
-
-            container.innerHTML = filteredData.map((item, i) => {
-                const faTopics = item.firstAidTopicsToStudy ? item.firstAidTopicsToStudy.map(t => `
-                    <div class="flex items-start gap-3 py-1.5">
-                        <i data-lucide="check" class="w-4 h-4 mt-[1px] text-brand-blue opacity-80 shrink-0"></i>
-                        <span class="flex-1 text-[14px] text-zinc-700 dark:text-zinc-200 leading-snug font-medium">${t}</span>
-                    </div>
-                `).join('') : '';
-                
-                // Clean UHS objective title (Removes string noise / code prefix)
-                let cleanObjective = item.uhsLearningObjective.replace(/^[A-Z0-9\-]+\.\s*/i, '');
-                
-                // Clean instruction string
-                let studyGuideText = item.studyTogether ? item.studyTogether.replace(/^Study /i, '') : '';
-                
-                return `
-                    <div class="group relative bg-white/80 dark:bg-[#121214]/80 backdrop-blur-xl border border-zinc-200/50 dark:border-zinc-800/50 rounded-sm p-6 shadow-sm hover:shadow-md transition-all duration-400 ease-out" style="animation: fadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; animation-delay: ${i * 0.04}s; opacity: 0;">
-                        <!-- Ambient Fluid Background on Hover -->
-                        <div class="absolute inset-0 bg-gradient-to-br from-indigo-500/[0.02] to-purple-500/[0.02] dark:from-indigo-500/[0.04] dark:to-purple-500/[0.04] opacity-0 group-hover:opacity-100 transition-opacity duration-400 rounded-sm pointer-events-none"></div>
-                        
-                        <div class="relative z-10 flex flex-col h-full">
-                            <!-- Contextual Data Strip -->
-                            <div class="flex items-center flex-wrap gap-2.5 mb-4 relative z-10">
-                                <span class="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">${item.uhsModule}</span>
-                                <span class="w-1 h-1 rounded-full bg-zinc-300 dark:bg-zinc-700"></span>
-                                <span class="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">${item.uhsSubject}</span>
-                            </div>
-                            
-                            <h3 class="text-xl font-semibold text-zinc-900 dark:text-white leading-snug mb-5 relative z-10 tracking-tight">${cleanObjective}</h3>
-
-                            <!-- Integration Payload Area -->
-                            <div class="bg-zinc-50/50 dark:bg-black/20 p-5 border border-zinc-200/60 dark:border-zinc-800/60 relative overflow-hidden rounded-sm">
-                                <div class="flex items-center gap-2 mb-4 border-b border-zinc-200 dark:border-zinc-800 pb-3">
-                                    <i data-lucide="git-merge" class="w-4 h-4 text-indigo-500"></i>
-                                    <h4 class="text-[11px] font-bold text-zinc-900 dark:text-white uppercase tracking-widest">Synced USMLE Topics</h4>
-                                </div>
-                                
-                                <div class="space-y-1 mb-5">
-                                    ${faTopics}
-                                </div>
-                                
-                                <div class="pt-4 border-t border-zinc-200 dark:border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div class="flex items-center gap-2">
-                                        <i data-lucide="layers" class="w-4 h-4 text-zinc-400"></i>
-                                        <span class="text-[10px] font-bold uppercase tracking-widest text-zinc-500 dark:text-zinc-400">USMLE System:</span>
-                                    </div>
-                                    <div class="sm:text-right flex flex-col sm:items-end">
-                                        <span class="block text-[12px] font-bold text-zinc-800 dark:text-zinc-200 leading-tight">${item.firstAidSystem.join(', ')}</span>
-                                        <span class="block text-[10px] font-medium text-zinc-500 mt-1">${item.firstAidSection.join(', ')}</span>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <!-- Sleek Typography Action Subtext -->
-                            ${studyGuideText ? `
-                            <div class="mt-6 flex items-start gap-3 relative z-10 border-l-[3px] border-brand-blue pl-3">
-                                <p class="text-[13px] font-medium text-zinc-600 dark:text-zinc-400 leading-relaxed tracking-wide">
-                                    <span class="text-zinc-900 dark:text-zinc-200 font-bold">Study Link:</span> ${studyGuideText}
-                                </p>
-                            </div>` : ''}
-                        </div>
-                    </div>
-                `;
-            }).join('');
-            
-            lucide.createIcons();
-        }
-
         // ================= PAST PAPERS SYSTEM =================
         let PAST_PAPERS_CACHE = {};
 
@@ -25137,7 +24901,7 @@ REQUIREMENTS:
                 fetchBlockifAIResponse(incomingPrompt, newSession);
             } else {
                 if (!appState.currentAiSessionId && appState.aiSessions.length > 0) {
-                    const lastChat = appState.aiSessions.find(s => s.type !== 'usmlefy');
+                    const lastChat = appState.aiSessions[0];
                     if (lastChat) appState.currentAiSessionId = lastChat.id;
                 }
                 renderBlockifAiSidebar();
@@ -25323,7 +25087,7 @@ REQUIREMENTS:
                 <div onclick="loadAiSession('${session.id}')" class="w-full py-3.5 px-1 flex items-center justify-between gap-3 cursor-pointer hover:opacity-75 transition-opacity">
                     <div class="flex-1 min-w-0">
                         <span class="text-[13.5px] ${isActive ? 'font-bold text-zinc-900 dark:text-white' : 'font-medium text-zinc-700 dark:text-zinc-200'} truncate block">${session.title || 'Untitled Chat'}</span>
-                        <span class="text-[11px] text-zinc-400 block mt-0.5">${session.type === 'usmlefy' ? `${session.data ? session.data.length : 0} MCQs` : timeStr}</span>
+                        <span class="text-[11px] text-zinc-400 block mt-0.5">${timeStr}</span>
                     </div>
                     <button onclick="deleteAiSession('${session.id}', event)" class="p-1.5 text-zinc-400 hover:text-zinc-800 dark:hover:text-white transition-colors shrink-0" title="Delete chat">
                         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -25348,24 +25112,6 @@ REQUIREMENTS:
             let session = appState.aiSessions.find(s => s.id === appState.currentAiSessionId);
             
             if (!session || !session.messages || session.messages.length === 0) {
-                if (session && session.type === 'usmlefy') {
-                    contentBox.innerHTML = `
-                        <div class="flex flex-col items-center justify-center h-full text-center mt-20">
-                            <div class="w-16 h-16 rounded-[20px] bg-gradient-to-tr from-brand-blue to-purple-500 flex items-center justify-center mb-5 shadow-lg">
-                                <i data-lucide="list-checks" class="w-8 h-8 text-white"></i>
-                            </div>
-                            <h3 class="font-black text-xl text-zinc-900 dark:text-white mb-2 tracking-tight">Board MCQs Generated</h3>
-                            <p class="text-[13px] font-medium text-zinc-500 max-w-xs mx-auto mb-6 leading-relaxed">${session.title}</p>
-                            <button onclick="startUsmlefyHistoryMock('${session.id}')" class="bg-zinc-900 dark:bg-white text-white dark:text-black font-black text-xs px-6 py-3.5 rounded-full shadow-md card-press uppercase tracking-widest">
-                                Practice these ${session.data ? session.data.length : 0} MCQs
-                            </button>
-                        </div>
-                    `;
-                    lucide.createIcons();
-                    document.getElementById('blockifai-chat-form').style.display = 'none';
-                    return;
-                }
-
                 // Minimal Cardless Empty State + Pre-Made Medical Questions
                 document.getElementById('blockifai-chat-form').style.display = 'flex';
 
@@ -25658,29 +25404,6 @@ REQUIREMENTS:
                 });
             }
         }
-
-        window.startUsmlefyHistoryMock = function(sessionId) {
-            const session = appState.aiSessions.find(s => s.id === sessionId);
-            if (!session || !session.data) return;
-            
-            appState.context.module = "USMLEfy Archive";
-            appState.context.subject = "Board Review";
-            appState.isBlockMock = false;
-            appState.mode = 'mcqs';
-            appState.sessionConfig.mode = 'Practice';
-            appState.sessionConfig.useBubbleSheet = false;
-            
-            appState.sessionQuestions = session.data;
-            appState.mcqSessionQuestions = session.data;
-            appState.currentQuestionIndex = 0;
-            appState.currentMcqIndex = 0;
-            appState.mcqHistory = {};
-            appState.mcqSelectedOptionIndex = null;
-            appState.mcqIsSubmitted = false;
-            appState.sessionStats = { correct: 0, incorrect: 0 };
-            
-            navigate('mcq_screen');
-        };
 
         let blockifaiAbortController = null;
         let isBlockifaiGenerating = false;
@@ -33723,7 +33446,7 @@ REQUIREMENTS:
                         '4,000+ Flashcards (Vivacards) & Blocki Decks',
                         'High-Yield Quick Notes & Book Markings (Markify)',
                         'Cloze (Anki) Cards, One-Liners & Microbiology Anki',
-                        'Brainstorm 1v1 Duels, OSPE & USMLEfy Crosswalk',
+                        'Brainstorm 1v1 Duels & OSPE Stations',
                         'Blockify Plus: Rs. 1,200/yr · Ultimate (+AI): Rs. 1,500/yr'
                     ].map(item => `
                         <div class="premium-feature-item flex items-start gap-3">
@@ -33868,7 +33591,6 @@ REQUIREMENTS:
         wrapWithTierGuard('openMicroAnkiDashboard', 'plus', 'Microbiology Anki');
         wrapWithTierGuard('openMarkify', 'plus', 'Markify (Book Markings)');
         wrapWithTierGuard('openArenaHub', 'plus', 'Brainstorm 1v1');
-        wrapWithTierGuard('openUsmlefy', 'plus', 'USMLEfy Crosswalk');
         wrapWithTierGuard('openOspeHub', 'plus', 'OSPE Station');
         wrapWithTierGuard('loadWardCards', 'plus', 'Ward Cards');
         wrapWithTierGuard('addFlashcardToBlockiDecks', 'plus', 'Blocki Decks');
@@ -33891,31 +33613,21 @@ REQUIREMENTS:
 
             const renderNotesCard = (rawMd) => {
                 const renderedHtml = typeof parseClinicalNotesMarkdown === 'function'
-                    ? `<div class="notes-article-container"><div class="notes-content-body">${parseClinicalNotesMarkdown(rawMd)}</div></div>`
-                    : `<div class="blockifai-prose">${formatBlockifAIMinimal(rawMd)}</div>`;
+                    ? parseClinicalNotesMarkdown(rawMd)
+                    : formatBlockifAIMinimal(rawMd);
 
                 box.innerHTML = `
-                    <div class="bg-white dark:bg-[#18181b] border border-emerald-500/35 rounded-[20px] p-4 sm:p-5 shadow-sm animate-[fadeIn_0.25s_ease-out]" style="-webkit-user-select:text; user-select:text;">
-                        <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-zinc-100 dark:border-white/[0.07]">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <div class="w-8 h-8 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-black flex items-center justify-center shrink-0">
-                                    <svg class="w-4 h-4" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                        <path d="M 36 15 L 64 15 L 64 39 L 50 22 L 36 39 Z" fill="currentColor"/>
-                                        <path d="M 36 85 L 64 85 L 64 61 L 50 78 L 36 61 Z" fill="currentColor"/>
-                                        <path d="M 15 36 L 15 64 L 39 64 L 22 50 L 39 36 Z" fill="url(#iconGrad)"/>
-                                        <path d="M 85 36 L 85 64 L 61 64 L 78 50 L 61 36 Z" fill="url(#iconGrad)"/>
-                                    </svg>
-                                </div>
-                                <div class="min-w-0">
-                                    <h4 class="text-[14px] font-bold text-zinc-900 dark:text-white leading-tight truncate">Concept Notes</h4>
-                                    <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 block truncate">${q.coreConcept || q.tag || 'High-Yield Summary'}</span>
-                                </div>
+                    <div class="uw-notes-sheet animate-[fadeIn_0.22s_ease-out]" style="-webkit-user-select:text; user-select:text;">
+                        <div class="uw-notes-header">
+                            <div class="min-w-0">
+                                <div class="uw-notes-kicker">Educational Reference · ${q.subject || q.tag || 'Clinical Note'}</div>
+                                <h4 class="uw-notes-title truncate">${q.coreConcept || q.tag || 'High-Yield Topic Summary'}</h4>
                             </div>
-                            <button type="button" onclick="copyBlockifaiText('${encodeURIComponent(rawMd)}')" class="px-3 py-1 rounded-full bg-zinc-100 dark:bg-white/10 text-zinc-700 dark:text-zinc-200 text-[11px] font-semibold flex items-center gap-1 shrink-0 card-press">
-                                <i data-lucide="copy" class="w-3 h-3"></i><span>Copy</span>
+                            <button type="button" onclick="copyBlockifaiText('${encodeURIComponent(rawMd)}')" class="uw-notes-copy-btn">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i><span>Copy</span>
                             </button>
                         </div>
-                        ${renderedHtml}
+                        <div class="uw-notes-body">${renderedHtml}</div>
                     </div>
                 `;
                 if (window.lucide) lucide.createIcons();
@@ -35271,7 +34983,6 @@ Return ONLY valid JSON:
         wrapWithTierGuard('askBlockifAIMarkings', 'ultimate', 'BlockifAI Markings Guide');
         wrapWithTierGuard('runPerformanceAIAnalysis', 'ultimate', 'AI Performance Diagnostic');
         wrapWithTierGuard('triggerResultQuickReview', 'ultimate', 'AI Cloze Review Deck');
-        wrapWithTierGuard('generateUsmlefyMCQs', 'ultimate', 'AI Board MCQ Generator');
         wrapWithTierGuard('openInfinityTopicSelector', 'ultimate', 'Blockifinity');
         wrapWithTierGuard('startInfinitySession', 'ultimate', 'Blockifinity');
         wrapWithTierGuard('exportOneLinersToGPT', 'ultimate', 'BlockifAI Enhancement');
@@ -35286,7 +34997,6 @@ Return ONLY valid JSON:
         loadWardCards = window.loadWardCards;
         openPastPapers = window.openPastPapers;
         openMockSelectionSheet = window.openMockSelectionSheet;
-        openUsmlefy = window.openUsmlefy;
         renderAndNavigateNotes = window.renderAndNavigateNotes;
         renderAndNavigateVivacards = window.renderAndNavigateVivacards;
 
@@ -35295,7 +35005,7 @@ Return ONLY valid JSON:
         navigate = async function(screenId, contextData = null) {
             if ((screenId === 'blockifai' || screenId === 'learn_walkthrough') && !requireSubscriptionAccess('ultimate', screenId === 'learn_walkthrough' ? 'Learn with Blockify' : 'BlockifAI')) return;
             if (screenId === 'blocki_decks' && !requireSubscriptionAccess('plus', 'Blocki Decks')) return;
-            if (['one_liners', 'notes_viewer', 'vivacards_viewer', 'b9_viewer', 'micro_anki', 'markify', 'ward_cards', 'ospe_hub', 'ospe_cards', 'arena_hub', 'usmlefy', 'clozify'].includes(screenId)) {
+            if (['one_liners', 'notes_viewer', 'vivacards_viewer', 'b9_viewer', 'micro_anki', 'markify', 'ward_cards', 'ospe_hub', 'ospe_cards', 'arena_hub', 'clozify'].includes(screenId)) {
                 const req = screenId === 'clozify' ? 'ultimate' : 'plus';
                 if (!requireSubscriptionAccess(req, 'this section')) return;
             }
@@ -38501,6 +38211,38 @@ Return ONLY valid JSON:
     </script>
 
     <!-- IN-APP ADD BLOCK & UPGRADE MODAL -->
+    <style>
+        #add-block-sheet {
+            border-radius: 26px 26px 0 0 !important;
+            border: none !important;
+            box-shadow: 0 -10px 40px rgba(0,0,0,0.18) !important;
+        }
+        @media (min-width: 640px) {
+            #add-block-sheet { border-radius: 24px !important; }
+        }
+        #add-block-modal .rounded-2xl {
+            border-radius: 14px !important;
+        }
+        #add-block-step-select .bg-emerald-50\/80 {
+            background: rgba(24, 24, 27, 0.03) !important;
+            border-color: rgba(24, 24, 27, 0.08) !important;
+        }
+        html.dark #add-block-step-select .bg-emerald-50\/80 {
+            background: rgba(255, 255, 255, 0.04) !important;
+            border-color: rgba(255, 255, 255, 0.08) !important;
+        }
+        #add-block-primary-btn {
+            background: #09090b !important;
+            color: #ffffff !important;
+            border-radius: 999px !important;
+            padding: 11px 24px !important;
+            font-weight: 600 !important;
+        }
+        html.dark #add-block-primary-btn {
+            background: #ffffff !important;
+            color: #09090b !important;
+        }
+    </style>
     <div id="add-block-modal" class="fixed inset-0 z-[260] hidden items-end sm:items-center justify-center p-0 sm:p-4">
         <div id="add-block-backdrop" onclick="closeAddBlockModal()" class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"></div>
         <div id="add-block-sheet" class="relative w-full max-w-lg max-h-[92dvh] bg-white dark:bg-[#111214] rounded-t-[28px] sm:rounded-[28px] shadow-2xl border border-zinc-200/80 dark:border-zinc-800 flex flex-col overflow-hidden">
@@ -38969,7 +38711,12 @@ Return ONLY valid JSON:
                 const summaryTotal = document.getElementById('add-block-summary-total');
                 if (summaryTotal) summaryTotal.innerText = formatPkr(total);
 
-                if (window.lucide) lucide.createIcons();
+                if (window.lucide) {
+                    try {
+                        const m = document.getElementById("add-block-modal");
+                        if (m && lucide.createIcons) lucide.createIcons({ root: m });
+                    } catch (e) {}
+                }
             }
 
             window.copyInAppJazzCash = function(elId, btn) {
@@ -39066,16 +38813,60 @@ Return ONLY valid JSON:
                 if (!res) return;
 
                 res.classList.remove('hidden');
-                res.className = 'text-[11px] font-semibold mt-1.5 text-center text-zinc-500 block';
-                res.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 inline animate-spin mr-1"></i>Scanning receipt...';
-                if (window.lucide) lucide.createIcons();
+                res.className = 'text-[11.5px] font-medium mt-2 text-center text-zinc-500 block';
+                res.textContent = 'Reading receipt...';
+
+                // Safe downscale helper to prevent iOS/Android WebView WASM out-of-memory crashes
+                const prepareSafeImage = (rawFile) => new Promise((resolve, reject) => {
+                    try {
+                        if (!rawFile || rawFile.size > 12 * 1024 * 1024) {
+                            return reject(new Error('large'));
+                        }
+                        const reader = new FileReader();
+                        reader.onerror = () => reject(new Error('read'));
+                        reader.onload = () => {
+                            const img = new Image();
+                            img.onerror = () => reject(new Error('img'));
+                            img.onload = () => {
+                                try {
+                                    const maxDim = 1000;
+                                    let w = img.naturalWidth || img.width;
+                                    let h = img.naturalHeight || img.height;
+                                    if (w > maxDim || h > maxDim) {
+                                        const ratio = Math.min(maxDim / w, maxDim / h);
+                                        w = Math.round(w * ratio);
+                                        h = Math.round(h * ratio);
+                                    }
+                                    const canvas = document.createElement('canvas');
+                                    canvas.width = w;
+                                    canvas.height = h;
+                                    const ctx = canvas.getContext('2d');
+                                    ctx.drawImage(img, 0, 0, w, h);
+                                    resolve(canvas.toDataURL('image/jpeg', 0.82));
+                                } catch (err) {
+                                    reject(err);
+                                }
+                            };
+                            img.src = reader.result;
+                        };
+                        reader.readAsDataURL(rawFile);
+                    } catch (err) {
+                        reject(err);
+                    }
+                });
 
                 if (!window.Tesseract) {
-                    res.textContent = 'Auto-scan unavailable. Please enter TID manually.';
+                    res.textContent = 'Receipt attached. Please type the TID below.';
                     return;
                 }
 
-                Tesseract.recognize(file, 'eng')
+                const ocrWithTimeout = (imgSrc) => Promise.race([
+                    Tesseract.recognize(imgSrc, 'eng'),
+                    new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))
+                ]);
+
+                prepareSafeImage(file)
+                    .then(safeSrc => ocrWithTimeout(safeSrc))
                     .then(({ data: { text } }) => {
                         const numMatches = String(text || '').match(/\d{10,12}/);
                         let isExpired = false;
@@ -39218,7 +39009,7 @@ Return ONLY valid JSON:
                 if (syncBadge) syncBadge.innerText = 'Syncing...';
                 try {
                     if (appState.currentUser && typeof db !== 'undefined') {
-                        const snap = await db.collection('users').doc(appState.currentUser.uid).get({ source: 'server' }).catch(() => db.collection('users').doc(appState.currentUser.uid).get());
+                        const snap = await Promise.race([db.collection('users').doc(appState.currentUser.uid).get({ source: 'server' }).catch(() => db.collection('users').doc(appState.currentUser.uid).get()), new Promise(resolve => setTimeout(() => resolve(null), 4000))]);
                         if (snap && snap.exists) {
                             const cloudData = snap.data();
                             if (typeof applyHydratedUserData === 'function') {
@@ -39407,8 +39198,8 @@ Return ONLY valid JSON:
     </script>
 <style id="scrollify-css">
     #screen-scrollify {
-        background: #f4f6f5;
-        color: #0f172a;
+        background: #ffffff;
+        color: #111111;
         height: 100vh;
         height: 100dvh;
         overflow: hidden;
@@ -39419,285 +39210,341 @@ Return ONLY valid JSON:
         display: flex !important;
     }
     html.dark #screen-scrollify {
-        background: #070d0b;
-        color: #f1f5f9;
+        background: #09090b;
+        color: #f4f4f5;
     }
     .sf-header {
         position: sticky;
         top: 0;
         z-index: 25;
-        background: rgba(255, 255, 255, 0.88);
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
-        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(22px);
+        -webkit-backdrop-filter: blur(22px);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
         padding-top: env(safe-area-inset-top, 0px);
     }
     html.dark .sf-header {
-        background: rgba(10, 18, 15, 0.88);
+        background: rgba(9, 9, 11, 0.92);
         border-bottom-color: rgba(255, 255, 255, 0.08);
+    }
+    .sf-lang-pill {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        border-radius: 999px;
+        padding: 2px;
+        font-size: 11px;
+        font-weight: 600;
+        flex-shrink: 0;
+    }
+    html.dark .sf-lang-pill {
+        border-color: rgba(255, 255, 255, 0.16);
+    }
+    .sf-lang-btn {
+        padding: 3px 9px;
+        border-radius: 999px;
+        color: #71717a;
+        transition: all 0.18s ease;
+    }
+    .sf-lang-btn.active {
+        background: #09090b;
+        color: #ffffff;
+    }
+    html.dark .sf-lang-btn.active {
+        background: #f4f4f5;
+        color: #09090b;
     }
     .sf-tabs {
         display: flex;
-        border-top: 1px solid rgba(15, 23, 42, 0.05);
-    }
-    html.dark .sf-tabs {
-        border-top-color: rgba(255, 255, 255, 0.06);
+        gap: 24px;
+        padding: 0 20px;
     }
     .sf-tab-btn {
-        flex: 1;
         position: relative;
-        padding: 11px 8px;
-        font-size: 13px;
-        font-weight: 700;
-        color: #64748b;
-        transition: color 0.18s ease, background 0.18s ease;
+        padding: 10px 0 11px;
+        font-size: 13.5px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        color: #a1a1aa;
+        transition: color 0.18s ease, transform 0.12s ease;
     }
-    .sf-tab-btn:hover {
-        background: rgba(16, 185, 129, 0.06);
-    }
+    .sf-tab-btn:active { transform: scale(0.95); }
     .sf-tab-btn.active {
-        color: #059669;
+        color: #09090b;
+        font-weight: 700;
     }
-    html.dark .sf-tab-btn.active {
-        color: #34d399;
-    }
-    .sf-tab-btn.active::after {
+    html.dark .sf-tab-btn.active { color: #fafafa; }
+    .sf-tab-btn::after {
         content: "";
         position: absolute;
-        left: 26%;
-        right: 26%;
+        left: 0;
+        right: 0;
         bottom: 0;
-        height: 3px;
+        height: 2px;
         border-radius: 999px;
-        background: #059669;
+        background: currentColor;
+        transform: scaleX(0);
+        transform-origin: left center;
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    html.dark .sf-tab-btn.active::after {
-        background: #34d399;
-    }
+    .sf-tab-btn.active::after { transform: scaleX(1); }
     .sf-filter-panel {
         background: #ffffff;
-        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+        border-bottom: 1px solid rgba(0, 0, 0, 0.07);
         overflow: hidden;
-        transition: max-height 0.28s ease, opacity 0.22s ease, padding 0.25s ease;
+        transition: max-height 0.26s ease, opacity 0.2s ease, padding 0.24s ease;
         max-height: 0;
         opacity: 0;
-        padding: 0 14px;
+        padding: 0 20px;
     }
     .sf-filter-panel.open {
         max-height: 520px;
         opacity: 1;
-        padding: 12px 14px 14px;
+        padding: 14px 20px 16px;
     }
     html.dark .sf-filter-panel {
-        background: #0d1714;
+        background: #09090b;
         border-bottom-color: rgba(255, 255, 255, 0.08);
     }
     .sf-select {
         width: 100%;
-        border-radius: 12px;
-        border: 1px solid rgba(15, 23, 42, 0.14);
-        background: #f8fafc;
-        color: #0f172a;
+        border-radius: 8px;
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        background: transparent;
+        color: #111111;
         padding: 8px 10px;
         font-size: 13px;
         font-weight: 600;
         outline: none;
     }
-    .sf-select:focus {
-        border-color: #059669;
-        box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
-    }
+    .sf-select:focus { border-color: #111111; }
     html.dark .sf-select {
-        background: #14221d;
-        color: #f1f5f9;
-        border-color: rgba(255, 255, 255, 0.12);
+        color: #f4f4f5;
+        border-color: rgba(255, 255, 255, 0.16);
     }
     .sf-lo-chip {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
         padding: 5px 10px;
         border-radius: 999px;
         font-size: 11px;
-        font-weight: 700;
-        border: 1px solid rgba(15, 23, 42, 0.12);
-        background: #f1f5f9;
-        color: #334155;
+        font-weight: 600;
+        border: 1px solid rgba(0, 0, 0, 0.12);
+        background: transparent;
+        color: #52525b;
         cursor: pointer;
-        transition: all 0.16s ease;
-        max-width: 100%;
+        transition: all 0.15s ease;
     }
     .sf-lo-chip.selected {
-        background: #059669;
-        border-color: #059669;
+        background: #09090b;
+        border-color: #09090b;
         color: #ffffff;
     }
     html.dark .sf-lo-chip {
-        background: #16241f;
-        border-color: rgba(255, 255, 255, 0.12);
-        color: #cbd5e1;
+        border-color: rgba(255, 255, 255, 0.16);
+        color: #a1a1aa;
     }
     html.dark .sf-lo-chip.selected {
-        background: #10b981;
-        border-color: #10b981;
-        color: #022c22;
+        background: #f4f4f5;
+        border-color: #f4f4f5;
+        color: #09090b;
     }
     .sf-scroll-area {
         flex: 1;
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
-        padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 92px);
+        padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 96px);
     }
     .sf-feed-inner {
-        max-width: 620px;
+        max-width: 600px;
         margin: 0 auto;
-        background: #ffffff;
+        background: transparent;
         min-height: 100%;
-        border-left: 1px solid rgba(15, 23, 42, 0.06);
-        border-right: 1px solid rgba(15, 23, 42, 0.06);
-    }
-    html.dark .sf-feed-inner {
-        background: #0a120f;
-        border-left-color: rgba(255, 255, 255, 0.07);
-        border-right-color: rgba(255, 255, 255, 0.07);
     }
     .sf-post {
-        padding: 14px 16px;
-        border-bottom: 1px solid rgba(15, 23, 42, 0.07);
-        transition: background 0.15s ease;
-    }
-    .sf-post:hover {
-        background: rgba(16, 185, 129, 0.025);
+        padding: 22px 20px 18px;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.065);
+        background: transparent;
+        animation: sfPostRise 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     html.dark .sf-post {
-        border-bottom-color: rgba(255, 255, 255, 0.07);
+        border-bottom-color: rgba(255, 255, 255, 0.08);
     }
-    html.dark .sf-post:hover {
-        background: rgba(255, 255, 255, 0.02);
+    @keyframes sfPostRise {
+        from { opacity: 0; transform: translateY(7px); }
+        to { opacity: 1; transform: translateY(0); }
     }
-    .sf-avatar {
-        width: 40px;
-        height: 40px;
-        border-radius: 999px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: 800;
-        font-size: 14px;
-        color: #ffffff;
-        flex-shrink: 0;
-        letter-spacing: -0.02em;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+    .sf-topic-name {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        color: #09090b;
+        line-height: 1.25;
     }
-    .sf-reply-box {
+    html.dark .sf-topic-name { color: #fafafa; }
+    .sf-topic-meta {
+        font-size: 11.5px;
+        font-weight: 500;
+        color: #71717a;
+        margin-top: 2px;
+        letter-spacing: 0.01em;
+    }
+    html.dark .sf-topic-meta { color: #a1a1aa; }
+    .sf-post-text {
         margin-top: 10px;
-        padding: 9px 12px;
-        border-radius: 12px;
-        background: #f0fdf4;
-        border: 1px solid rgba(16, 185, 129, 0.22);
-        font-size: 12.5px;
-        line-height: 1.45;
-        color: #064e3b;
+        font-size: 16.25px;
+        line-height: 1.56;
+        letter-spacing: -0.012em;
+        color: #18181b;
+        white-space: pre-line;
     }
-    html.dark .sf-reply-box {
-        background: rgba(16, 185, 129, 0.09);
-        border-color: rgba(52, 211, 153, 0.22);
-        color: #d1fae5;
+    html.dark .sf-post-text { color: #f4f4f5; }
+    .sf-takeaway-capsule {
+        margin-top: 12px;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 13px;
+        border-radius: 999px;
+        border: 1px solid rgba(0, 0, 0, 0.14);
+        background: transparent;
+        color: #18181b;
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.12s ease, background 0.16s ease, color 0.16s ease;
+    }
+    .sf-takeaway-capsule:active { transform: scale(0.94); }
+    .sf-takeaway-capsule.open {
+        background: #09090b;
+        border-color: #09090b;
+        color: #ffffff;
+    }
+    html.dark .sf-takeaway-capsule {
+        border-color: rgba(255, 255, 255, 0.2);
+        color: #f4f4f5;
+    }
+    html.dark .sf-takeaway-capsule.open {
+        background: #f4f4f5;
+        border-color: #f4f4f5;
+        color: #09090b;
+    }
+    .sf-reply-reveal {
+        margin-top: 10px;
+        font-size: 14.5px;
+        line-height: 1.55;
+        color: #3f3f46;
+        background: transparent;
+        border: none;
+        padding: 0;
+        display: none;
+        animation: sfPostRise 0.22s ease both;
+    }
+    .sf-reply-reveal.open {
+        display: block;
+    }
+    html.dark .sf-reply-reveal {
+        color: #d4d4d8;
     }
     .sf-action-btn {
         display: inline-flex;
         align-items: center;
         gap: 5px;
-        padding: 5px 8px;
-        margin-left: -8px;
+        padding: 6px 10px;
+        margin-left: -10px;
         border-radius: 999px;
-        font-size: 12px;
-        font-weight: 600;
-        color: #64748b;
-        transition: all 0.16s ease;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: #71717a;
+        background: transparent;
+        transition: color 0.16s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .sf-action-btn:hover {
-        background: rgba(15, 23, 42, 0.05);
-        color: #0f172a;
+    .sf-action-btn:active { transform: scale(0.86); }
+    .sf-action-btn:hover { color: #09090b; }
+    html.dark .sf-action-btn { color: #a1a1aa; }
+    html.dark .sf-action-btn:hover { color: #fafafa; }
+    .sf-action-btn.liked { color: #e11d48 !important; }
+    .sf-action-btn.liked svg { animation: sfHeartPop 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes sfHeartPop {
+        0% { transform: scale(1); }
+        45% { transform: scale(1.32); }
+        100% { transform: scale(1); }
     }
-    html.dark .sf-action-btn {
-        color: #94a3b8;
-    }
-    html.dark .sf-action-btn:hover {
-        background: rgba(255, 255, 255, 0.07);
-        color: #f1f5f9;
-    }
-    .sf-action-btn.liked {
-        color: #e11d48 !important;
-    }
-    .sf-action-btn.bookmarked {
-        color: #059669 !important;
-    }
-    html.dark .sf-action-btn.bookmarked {
-        color: #34d399 !important;
+    .sf-action-btn.bookmarked { color: #09090b !important; }
+    html.dark .sf-action-btn.bookmarked { color: #fafafa !important; }
+    .sf-action-btn.bookmarked svg { animation: sfBookmarkPop 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes sfBookmarkPop {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.24) translateY(-1px); }
+        100% { transform: scale(1); }
     }
     .sf-skeleton {
-        background: linear-gradient(90deg, rgba(148,163,184,0.14) 25%, rgba(148,163,184,0.28) 50%, rgba(148,163,184,0.14) 75%);
+        background: linear-gradient(90deg, rgba(161,161,170,0.1) 25%, rgba(161,161,170,0.22) 50%, rgba(161,161,170,0.1) 75%);
         background-size: 200% 100%;
         animation: sfShimmer 1.3s infinite linear;
-        border-radius: 8px;
+        border-radius: 6px;
     }
     @keyframes sfShimmer {
         0% { background-position: 200% 0; }
         100% { background-position: -200% 0; }
     }
-    .sf-lo-tag {
-        display: inline-flex;
+    .sf-onboard-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 60;
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        display: flex;
         align-items: center;
-        gap: 4px;
-        font-size: 10.5px;
-        font-weight: 800;
-        padding: 2px 8px;
-        border-radius: 999px;
-        background: rgba(5, 150, 105, 0.1);
-        color: #047857;
-        border: 1px solid rgba(5, 150, 105, 0.22);
+        justify-content: center;
+        padding: 28px;
+        animation: sfPostRise 0.28s ease both;
     }
-    html.dark .sf-lo-tag {
-        background: rgba(52, 211, 153, 0.14);
-        color: #6ee7b7;
-        border-color: rgba(52, 211, 153, 0.28);
+    html.dark .sf-onboard-overlay {
+        background: rgba(9, 9, 11, 0.96);
     }
     .sf-toast {
         position: fixed;
         bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
         left: 50%;
-        transform: translateX(-50%) translateY(16px);
-        background: #064e3b;
-        color: #ecfdf5;
+        transform: translateX(-50%) translateY(14px);
+        background: #09090b;
+        color: #fafafa;
         font-size: 12.5px;
-        font-weight: 700;
+        font-weight: 600;
         padding: 8px 16px;
         border-radius: 999px;
         z-index: 9999;
         opacity: 0;
         pointer-events: none;
-        transition: all 0.22s ease;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+        transition: all 0.2s ease;
+    }
+    html.dark .sf-toast {
+        background: #fafafa;
+        color: #09090b;
     }
     .sf-toast.show {
         opacity: 1;
         transform: translateX(-50%) translateY(0);
-    }
-</style>
+    }</style>
 
 <script id="scrollify-js">
 (function () {
     const STORAGE_KEY_BOOKMARKS = 'blockify_scrollify_bookmarks_v1';
     const STORAGE_KEY_LIKES = 'blockify_scrollify_likes_v1';
+    const STORAGE_KEY_LANG = 'blockify_scrollify_lang_v1';
+    const STORAGE_KEY_ONBOARDED = 'blockify_scrollify_onboarded_v1';
 
     const state = {
         initialized: false,
         tab: 'feed',
+        lang: 'en',
         filterOpen: false,
         selectedModule: '__ALL__',
         selectedSubject: '__ALL__',
         selectedLoKeys: new Set(),
+        revealedIds: new Set(),
         posts: [],
         seenTexts: new Set(),
         bookmarks: [],
@@ -39722,44 +39569,91 @@ Return ONLY valid JSON:
 
     const FALLBACK_POSTS = [
         {
-            text: "Your body has 200+ bones and you still chose to memorize every single foramen at 2 AM like the cranial nerves are checking attendance.",
-            reply: "High-yield reality: CN VII exits stylomastoid foramen, CN IX–XI take the jugular foramen, and your sanity exits through the front door.",
-            topicHint: "Cranial Nerves & Foramina"
+            text: "CN VII exits the stylomastoid foramen. Your confidence exits the room the moment the viva hits facial canal 😅",
+            reply: "Jugular foramen = CN IX, X, XI. Know this before the examiner notices your blinking rate.",
+            topicHint: "Cranial Nerves",
+            subjectHint: "Anatomy"
         },
         {
-            text: "Imagine being a tiny beta-cell doing your best all day, only for the exam stem to introduce autoimmune destruction and a 12-year-old with fruity breath.",
-            reply: "Classic pearl: DKA = high anion gap metabolic acidosis + Kussmaul breathing + potassium looks normal/high until insulin pulls it right back into cells.",
-            topicHint: "Endocrine & DKA"
+            text: "Fruity breath + Kussmaul breathing = DKA. Serum K+ looks totally fine right until insulin ruins the vibe 📉",
+            reply: "High anion gap metabolic acidosis. Replace K+ early because total body potassium is already depleted.",
+            topicHint: "Diabetic Ketoacidosis",
+            subjectHint: "Medicine"
         },
         {
-            text: "Pharm professors really named three different drugs ending in -olol and acted shocked when students confuse selective vs non-selective on Friday.",
-            reply: "Quick save: A–M (Atenolol, Metoprolol, Bisoprolol) are mostly cardioselective β1. Propranolol? It hits β1, β2, and your asthma patient's entire mood.",
-            topicHint: "Autonomic Pharmacology"
+            text: "A–M beta-blockers stay loyal to β1. Propranolol wakes up and picks a fight with every asthma patient 💀",
+            reply: "Cardioselective: Atenolol, Metoprolol, Bisoprolol. Non-selective: Propranolol (blocks β2 → bronchospasm).",
+            topicHint: "Beta-Blockers",
+            subjectHint: "Pharmacology"
         },
         {
-            text: "The kidney does 180 liters of filtration a day without complaining once, while you need an iced coffee just to read one paragraph on tubuloglomerular feedback.",
-            reply: "Remember: Macula densa senses low NaCl → decreases adenosine → dilates afferent arteriole + triggers renin so GFR stops nosediving.",
-            topicHint: "Renal Physiology"
+            text: "Your kidneys filter 180 L/day without one complaint. You fold at two lines of tubuloglomerular feedback ☕",
+            reply: "Low NaCl at macula densa → ↓adenosine → afferent arteriole dilates + renin release to defend GFR.",
+            topicHint: "Tubuloglomerular Feedback",
+            subjectHint: "Physiology"
         },
         {
-            text: "Pathology examiners: 'Here is a blurry pink circle with slightly angrier pink circles inside it. Obviously you know the exact translocation.'",
-            reply: "Translating buzzwords: Reed-Sternberg owl eyes = Hodgkin (CD15+/CD30+). t(14;18) BCL-2 = follicular lymphoma that forgets how to undergo apoptosis.",
-            topicHint: "Hematopathology"
+            text: "Blurry pink blob staring back with owl eyes? Congrats, examiner handed you a free mark 👀",
+            reply: "Reed-Sternberg cells = Hodgkin lymphoma (CD15+/CD30+). t(14;18) BCL-2 = follicular lymphoma.",
+            topicHint: "Lymphoma Markers",
+            subjectHint: "Pathology"
         },
         {
-            text: "Antibiotics are just molecular bouncers. Vancomycin only lets Gram-positives know they aren't getting in—unless the bacteria swap D-Ala-D-Ala for D-Ala-D-Lac out of pure spite.",
-            reply: "Exam trap: Vancomycin resistance (VRE) = VanA gene swapping D-Ala-D-Ala → D-Ala-D-Lac. Red man syndrome is histamine release, not a true IgE allergy.",
-            topicHint: "Antimicrobials"
+            text: "VRE swapped D-Ala-D-Ala for D-Ala-D-Lac purely out of spite for Vancomycin 🦠",
+            reply: "Red man syndrome is histamine release (not IgE allergy) — slow the infusion and pre-treat.",
+            topicHint: "Vancomycin Resistance",
+            subjectHint: "Microbiology"
         },
         {
-            text: "Stroke localization questions love giving you one random eye finding and expecting you to reconstruct the entire Circle of Willis from memory.",
-            reply: "Fast shortcut: Ipsilateral face + contralateral body + dysphagia/hoarseness + Horner = PICA (lateral medullary / Wallenberg). Don't overthink it.",
-            topicHint: "Neuroanatomy"
+            text: "Dysphagia, hoarseness, Horner, crossed pain/temp. Please stop overthinking—it's PICA 🧠",
+            reply: "Lateral medullary (Wallenberg) syndrome = PICA territory occlusion.",
+            topicHint: "Brainstem Strokes",
+            subjectHint: "Neuroanatomy"
         },
         {
-            text: "Cardiac physiology really said: 'Preload goes up, contractility goes up, afterload goes up—good luck figuring out which curve shifted left at 8 AM.'",
-            reply: "Anchor it: ↑Inotropy shifts PV loop left (↑SV, ↓ESV). ↑Afterload makes the loop taller & narrower (↓SV, ↑ESV). Frank-Starling loves more stretch up to a point.",
-            topicHint: "Cardiovascular Physiology"
+            text: "Afterload goes up, stroke volume drops, PV loop gets tall and skinny. Just like your patience at 2 AM 😭",
+            reply: "↑Contractility shifts PV loop left (↑SV, ↓ESV). ↑Afterload shrinks width and raises pressure.",
+            topicHint: "Pressure-Volume Loop",
+            subjectHint: "Physiology"
+        }
+    ];
+
+    const FALLBACK_POSTS_ROMAN_URDU = [
+        {
+            text: "CN VII stylomastoid foramen se nikalta hai. Tumhara confidence viva mein facial canal sunte hi nikal jata hai 😅",
+            reply: "Jugular foramen = CN IX, X, XI. Examiner se pehle isko pakka kar lo.",
+            topicHint: "Cranial Nerves",
+            subjectHint: "Anatomy"
+        },
+        {
+            text: "Fruity breath aur Kussmaul breathing = DKA. Serum K+ normal lagta hai jab tak insulin game ulta na kar de 📉",
+            reply: "High anion gap metabolic acidosis. Total body K+ kam hota hai, pehle K+ check karke replace karo.",
+            topicHint: "Diabetic Ketoacidosis",
+            subjectHint: "Medicine"
+        },
+        {
+            text: "A–M beta-blockers sirf β1 pakarte hain. Propranolol asthma patient dekh ke full mode on kar leta hai 💀",
+            reply: "Cardioselective: Atenolol, Metoprolol, Bisoprolol. Non-selective: Propranolol (bronchospasm risk).",
+            topicHint: "Beta-Blockers",
+            subjectHint: "Pharmacology"
+        },
+        {
+            text: "Kidney roz 180 L filter karti hai bina shikayat kiye. Tum tubuloglomerular feedback ki do lines pe haar maan jate ho ☕",
+            reply: "Macula densa low NaCl sense kare → ↓adenosine → afferent dilation + renin release.",
+            topicHint: "Tubuloglomerular Feedback",
+            subjectHint: "Physiology"
+        },
+        {
+            text: "Slide pe blurry pink circle aur owl-eye cells? Mubarak ho, examiner ne free ka MCQ de diya 👀",
+            reply: "Reed-Sternberg = Hodgkin lymphoma (CD15+/CD30+). t(14;18) BCL-2 = follicular lymphoma.",
+            topicHint: "Lymphoma Markers",
+            subjectHint: "Pathology"
+        },
+        {
+            text: "VRE ne D-Ala-D-Ala ko D-Ala-D-Lac bana diya sirf Vancomycin ko zaleel karne ke liye 🦠",
+            reply: "Red man syndrome histamine release hai, true IgE allergy nahi — infusion slow karo.",
+            topicHint: "Vancomycin Resistance",
+            subjectHint: "Microbiology"
         }
     ];
 
@@ -39780,6 +39674,10 @@ Return ONLY valid JSON:
         try {
             const lk = JSON.parse(localStorage.getItem(STORAGE_KEY_LIKES) || '[]');
             if (Array.isArray(lk)) state.likedIds = new Set(lk);
+        } catch (e) {}
+        try {
+            const lg = localStorage.getItem(STORAGE_KEY_LANG);
+            if (lg === 'roman' || lg === 'en') state.lang = lg;
         } catch (e) {}
     }
 
@@ -39873,28 +39771,29 @@ Return ONLY valid JSON:
         screen.className = 'app-screen';
         screen.innerHTML = `
             <div class="sf-header">
-                <div class="max-w-[620px] mx-auto px-3.5 py-2.5 flex items-center gap-2.5">
-                    <button id="sf-back-btn" type="button" class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors shrink-0" aria-label="Back">
-                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-                    </button>
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-1.5">
-                            <h1 class="text-[17px] font-extrabold tracking-tight leading-none truncate">Scrollify</h1>
-                            <span id="sf-status-pill" class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">BlockifAI</span>
-                        </div>
-                        <p id="sf-subtitle" class="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">Sarcastic high-yield feed · All Curriculum LOs</p>
+                <div class="max-w-[600px] mx-auto px-4 pt-3 pb-1 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <button id="sf-back-btn" type="button" class="w-8 h-8 -ml-1.5 rounded-full flex items-center justify-center text-zinc-800 dark:text-zinc-200 active:scale-90 transition-transform shrink-0" aria-label="Back">
+                            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+                        </button>
+                        <h1 class="text-[22px] font-bold tracking-[-0.03em] leading-none text-zinc-950 dark:text-white truncate">Scrollify</h1>
                     </div>
-                    <button id="sf-filter-toggle" type="button" class="px-2.5 py-1.5 rounded-full text-[11.5px] font-bold bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-700 dark:text-emerald-300 border border-emerald-600/20 flex items-center gap-1.5 shrink-0 transition-colors">
-                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-                        <span>Filter</span>
-                    </button>
-                    <button id="sf-refresh-btn" type="button" class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition-colors shrink-0" aria-label="Refresh feed" title="Fresh posts">
-                        <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <div class="sf-lang-pill" role="group" aria-label="Feed language">
+                            <button type="button" class="sf-lang-btn ${state.lang === 'en' ? 'active' : ''}" data-sf-lang="en">EN</button>
+                            <button type="button" class="sf-lang-btn ${state.lang === 'roman' ? 'active' : ''}" data-sf-lang="roman">Roman</button>
+                        </div>
+                        <button id="sf-filter-toggle" type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-700 dark:text-zinc-300 active:scale-90 transition-transform" aria-label="Filter topics" title="Filter">
+                            <svg class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+                        </button>
+                        <button id="sf-refresh-btn" type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-700 dark:text-zinc-300 active:scale-90 transition-transform" aria-label="Refresh feed" title="Refresh">
+                            <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                        </button>
+                    </div>
                 </div>
-                <div class="max-w-[620px] mx-auto sf-tabs">
+                <div class="max-w-[600px] mx-auto sf-tabs">
                     <button type="button" class="sf-tab-btn active" data-sf-tab="feed">For You</button>
-                    <button type="button" class="sf-tab-btn" data-sf-tab="saved">Saved (<span id="sf-saved-count">0</span>)</button>
+                    <button type="button" class="sf-tab-btn" data-sf-tab="saved">Saved <span id="sf-saved-count" class="opacity-60 font-medium">0</span></button>
                 </div>
             </div>
 
@@ -39955,6 +39854,19 @@ Return ONLY valid JSON:
             renderFeed();
             loadMorePosts(true);
             showToast('Brewing fresh sarcasm...');
+        });
+
+        document.querySelectorAll('.sf-lang-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const chosen = btn.getAttribute('data-sf-lang');
+                if (!chosen || chosen === state.lang) return;
+                state.lang = chosen;
+                try { localStorage.setItem(STORAGE_KEY_LANG, chosen); } catch (e) {}
+                document.querySelectorAll('.sf-lang-btn').forEach(b => {
+                    b.classList.toggle('active', b.getAttribute('data-sf-lang') === chosen);
+                });
+                loadMorePosts(true);
+            });
         });
 
         document.querySelectorAll('[data-sf-tab]').forEach(btn => {
@@ -40166,16 +40078,18 @@ Return ONLY valid JSON:
 
         const recentAvoid = Array.from(state.seenTexts).slice(-6).map(t => t.slice(0, 48)).join(' | ');
 
-        const sysPrompt = `You write viral Twitter/X-style medical study posts for the Scrollify feed inside Blockify.
-Tone: sharp, sarcastic, painfully relatable med-student humor — NEVER mean or sloppy, and ALWAYS genuinely medically accurate and high-yield.
-Every post should teach a real exam pearl, trap, mechanism, or buzzword while sounding like a hilarious med student/intern/enzyme/pathology slide tweeting at 2 AM.
+        const langDirective = state.lang === 'roman'
+            ? 'LANGUAGE: Write ALL "text" and "reply" lines in natural, conversational Roman Urdu mixed with standard English medical terms (how Pakistani MBBS students actually talk).'
+            : 'LANGUAGE: Write in crisp, natural English.';
+        const sysPrompt = `You write short, sharp, genuinely funny med-school sarcasm posts for Scrollify.
+${langDirective}
+Tone: clever, relatable, tasteful sarcasm with 1–2 well-placed emojis per post that actually fit the joke — NEVER cringe, offensive, or forced, and ALWAYS 100% medically accurate.
 Return ONLY a JSON array of 5 objects with keys:
-- "authorName": fun short display name (e.g. "Sleepy Intern", "Grumpy Nephron", "Pathology Slide", "Dr. Eyeroll")
-- "handle": "@snake_case_handle"
-- "text": witty sarcastic tweet (1-3 punchy sentences, max 270 chars)
-- "reply": short sarcastic clinical pearl / exam takeaway reply (1-2 sentences, max 220 chars)
-- "loCode": exact LO code from the list if provided, otherwise short topic tag
-- "loTitle": short LO or topic name`;
+- "loTitle": exact concise topic name (this will be displayed as the poster title — no fake persona names)
+- "subject": subject name (e.g. "Pathology", "Pharmacology", "Anatomy")
+- "loCode": exact LO code from the list if provided, otherwise short tag
+- "text": short punchy sarcastic 1-2 line take with 1-2 natural emojis (max 165 chars)
+- "reply": clear, high-yield exam takeaway / mini-note revealed on tap (1-2 sentences, max 160 chars)`;
 
         const userPrompt = `Generate 5 unique sarcastic-but-high-yield Twitter-style posts strictly covering these curriculum Learning Objectives:\n${scopeLine}\n${recentAvoid ? `\nAvoid repeating ideas similar to: ${recentAvoid}` : ''}\nRespond with ONLY valid JSON array.`;
 
@@ -40203,7 +40117,8 @@ Return ONLY a JSON array of 5 objects with keys:
     }
 
     function buildFallbackBatch(batchLOs) {
-        const shuffled = FALLBACK_POSTS.slice().sort(() => Math.random() - 0.5).slice(0, 4);
+        const pool = state.lang === "roman" ? FALLBACK_POSTS_ROMAN_URDU : FALLBACK_POSTS;
+        const shuffled = pool.slice().sort(() => Math.random() - 0.5).slice(0, 4);
         return shuffled.map((tpl, idx) => {
             const lo = batchLOs[idx % (batchLOs.length || 1)];
             const text = lo
@@ -40287,48 +40202,46 @@ Return ONLY a JSON array of 5 objects with keys:
     function renderPostCard(p) {
         const isLiked = state.likedIds.has(p.id);
         const isSaved = state.bookmarks.some(b => b.id === p.id);
+        const isRevealed = state.revealedIds.has(p.id);
         const likeCount = p.likes + (isLiked ? 1 : 0);
-        const metaParts = [p.module, p.subject].filter(Boolean).join(' · ');
+        const topicTitle = p.loTitle || p.authorName || 'High-Yield Topic';
+        const subLine = [p.subject || p.module, p.loCode].filter(Boolean).join(' · ');
 
         return `
             <article class="sf-post" data-post-id="${esc(p.id)}">
-                <div class="flex gap-3">
-                    <div class="sf-avatar" style="background:${p.avatarBg}">${esc(p.avatarInit)}</div>
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center gap-1.5 flex-wrap leading-tight">
-                            <span class="font-extrabold text-[14px] text-slate-900 dark:text-white">${esc(p.authorName)}</span>
-                            ${p.badge ? `<svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.39 2.13 3.16-.45 1.11 2.98 2.98 1.11-.45 3.16L23.32 13l-2.13 2.39.45 3.16-2.98 1.11-1.11 2.98-3.16-.45L12 24l-2.39-2.13-3.16.45-1.11-2.98-2.98-1.11.45-3.16L.68 13l2.13-2.39-.45-3.16 2.98-1.11 1.11-2.98 3.16.45L12 2zm-1.1 13.7l5.2-5.2-1.4-1.4-3.8 3.8-1.8-1.8-1.4 1.4 3.2 3.2z"/></svg>` : ''}
-                            <span class="text-[12.5px] text-slate-500 dark:text-slate-400 truncate">${esc(p.handle)} · ${esc(p.timeLabel)}</span>
+                <div class="min-w-0">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                            <h3 class="sf-topic-name">${esc(topicTitle)}</h3>
+                            ${subLine ? `<p class="sf-topic-meta">${esc(subLine)}</p>` : ''}
                         </div>
-                        ${metaParts || p.loCode ? `
-                        <div class="flex items-center gap-1.5 flex-wrap mt-1">
-                            ${p.loCode ? `<span class="sf-lo-tag">${esc(p.loCode)}</span>` : ''}
-                            ${metaParts ? `<span class="text-[10.5px] font-medium text-slate-500 dark:text-slate-400 truncate">${esc(metaParts)}</span>` : ''}
-                        </div>` : ''}
-                        <p class="mt-2 text-[14.5px] leading-[1.48] text-slate-800 dark:text-slate-100 whitespace-pre-line">${esc(p.text)}</p>
-                        ${p.reply ? `
-                        <div class="sf-reply-box">
-                            <span class="font-extrabold text-[11px] uppercase tracking-wider opacity-80 block mb-0.5">BlockifAI Pearl</span>
-                            <span>${esc(p.reply)}</span>
-                        </div>` : ''}
-                        <div class="flex items-center justify-between mt-2.5 max-w-[360px]">
-                            <button type="button" class="sf-action-btn ${isLiked ? 'liked' : ''}" data-action="like" data-id="${esc(p.id)}" aria-label="Like">
-                                <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="${isLiked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7.5-4.6-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12c-2 4.4-9.5 9-9.5 9z"/></svg>
-                                <span>${likeCount}</span>
-                            </button>
-                            <button type="button" class="sf-action-btn ${isSaved ? 'bookmarked' : ''}" data-action="save" data-id="${esc(p.id)}" aria-label="Save">
-                                <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="${isSaved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg>
-                                <span>${isSaved ? 'Saved' : 'Save'}</span>
-                            </button>
-                            <button type="button" class="sf-action-btn" data-action="copy" data-id="${esc(p.id)}" aria-label="Copy">
-                                <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                                <span>Copy</span>
-                            </button>
-                            <button type="button" class="sf-action-btn" data-action="ask" data-id="${esc(p.id)}" aria-label="Ask BlockifAI">
-                                <svg class="w-[15px] h-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
-                                <span>Explain</span>
-                            </button>
-                        </div>
+                        <span class="text-[11.5px] text-zinc-400 shrink-0">${esc(p.timeLabel)}</span>
+                    </div>
+                    <p class="sf-post-text">${esc(p.text)}</p>
+                    ${p.reply ? `
+                    <div>
+                        <button type="button" class="sf-takeaway-capsule ${isRevealed ? 'open' : ''}" data-action="toggle-takeaway" data-id="${esc(p.id)}">
+                            <span>${isRevealed ? 'Hide Takeaway' : 'Takeaway'}</span>
+                        </button>
+                        <div class="sf-reply-reveal ${isRevealed ? 'open' : ''}">${esc(p.reply)}</div>
+                    </div>` : ''}
+                    <div class="flex items-center justify-between mt-3.5 max-w-[340px]">
+                        <button type="button" class="sf-action-btn ${isLiked ? 'liked' : ''}" data-action="like" data-id="${esc(p.id)}" aria-label="Like">
+                            <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="${isLiked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9"><path d="M12 21s-7.5-4.6-9.5-9A5.5 5.5 0 0 1 12 6.5 5.5 5.5 0 0 1 21.5 12c-2 4.4-9.5 9-9.5 9z"/></svg>
+                            <span>${likeCount}</span>
+                        </button>
+                        <button type="button" class="sf-action-btn ${isSaved ? 'bookmarked' : ''}" data-action="save" data-id="${esc(p.id)}" aria-label="Save">
+                            <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="${isSaved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9"><path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1z"/></svg>
+                            <span>${isSaved ? 'Saved' : 'Save'}</span>
+                        </button>
+                        <button type="button" class="sf-action-btn" data-action="copy" data-id="${esc(p.id)}" aria-label="Copy">
+                            <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            <span>Copy</span>
+                        </button>
+                        <button type="button" class="sf-action-btn" data-action="ask" data-id="${esc(p.id)}" aria-label="Ask BlockifAI">
+                            <svg class="w-[15px] h-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
+                            <span>Explain</span>
+                        </button>
                     </div>
                 </div>
             </article>
@@ -40365,6 +40278,19 @@ Return ONLY a JSON array of 5 objects with keys:
         const post = findPost(id);
         if (!post) return;
 
+        if (action === 'toggle-takeaway') {
+            if (state.revealedIds.has(id)) state.revealedIds.delete(id);
+            else state.revealedIds.add(id);
+            const art = document.querySelector(`[data-post-id="${CSS.escape(id)}"]`);
+            if (art) {
+                const btn = art.querySelector('.sf-takeaway-capsule');
+                const rev = art.querySelector('.sf-reply-reveal');
+                const isOpen = state.revealedIds.has(id);
+                if (btn) { btn.classList.toggle('open', isOpen); btn.querySelector('span').textContent = isOpen ? 'Hide Takeaway' : 'Takeaway'; }
+                if (rev) rev.classList.toggle('open', isOpen);
+            }
+            return;
+        }
         if (action === 'like') {
             if (state.likedIds.has(id)) state.likedIds.delete(id);
             else state.likedIds.add(id);
@@ -40431,6 +40357,34 @@ Return ONLY a JSON array of 5 objects with keys:
             if (el) el.classList.add('active');
         }
 
+        try {
+            if (!localStorage.getItem(STORAGE_KEY_ONBOARDED)) {
+                const sfEl = document.getElementById('screen-scrollify');
+                if (sfEl && !sfEl.querySelector('.sf-onboard-overlay')) {
+                    const ov = document.createElement('div');
+                    ov.className = 'sf-onboard-overlay';
+                    ov.innerHTML = `
+                        <div class="max-w-[340px] w-full text-left">
+                            <p class="text-[11px] font-bold uppercase tracking-[0.12em] text-zinc-400 mb-3">Welcome</p>
+                            <h2 class="text-[28px] font-bold tracking-[-0.03em] text-zinc-950 dark:text-white leading-[1.12] mb-4">Scrollify, minus the fluff.</h2>
+                            <p class="text-[15px] leading-[1.55] text-zinc-600 dark:text-zinc-300 mb-6">Short, sarcastic high-yield medical takes mapped straight to your curriculum LOs.</p>
+                            <div class="space-y-3 text-[14px] text-zinc-700 dark:text-zinc-300 mb-8">
+                                <p><strong class="text-zinc-950 dark:text-white">Tap Takeaway</strong> — reveal the crisp exam note under any post.</p>
+                                <p><strong class="text-zinc-950 dark:text-white">EN / Roman</strong> — switch the feed language anytime from the top bar.</p>
+                                <p><strong class="text-zinc-950 dark:text-white">Filter</strong> — lock posts to a specific module, subject, or LO.</p>
+                            </div>
+                            <button type="button" id="sf-onboard-done" class="w-full py-3.5 rounded-full bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 font-semibold text-[14.5px] active:scale-[0.98] transition-transform">Got it</button>
+                        </div>
+                    `;
+                    sfEl.appendChild(ov);
+                    ov.querySelector('#sf-onboard-done').addEventListener('click', () => {
+                        try { localStorage.setItem(STORAGE_KEY_ONBOARDED, '1'); } catch (e) {}
+                        ov.remove();
+                    });
+                }
+            }
+        } catch (e) {}
+
         if (state.posts.length === 0) {
             loadMorePosts(true);
         } else {
@@ -40440,5 +40394,88 @@ Return ONLY a JSON array of 5 objects with keys:
 })();
 </script>
 
+
+<script id="blockify-user-updates-js">
+(function () {
+    const FONT_KEY = 'blockify_mcq_font_scale';
+    const SCALES = [
+        { val: 0.9, label: 'Small' },
+        { val: 1, label: 'Default' },
+        { val: 1.12, label: 'Large' },
+        { val: 1.25, label: 'XL' }
+    ];
+
+    function syncProfileFontButtons(scale) {
+        const ctrl = document.getElementById('profile-mcq-font-ctrl');
+        if (!ctrl) return;
+        ctrl.querySelectorAll('button[data-scale]').forEach(btn => {
+            const s = parseFloat(btn.getAttribute('data-scale'));
+            const active = Math.abs(s - scale) < 0.01;
+            btn.className = active
+                ? 'px-2.5 py-1 rounded-md text-[12px] font-bold bg-white dark:bg-zinc-950 text-zinc-900 dark:text-white shadow-sm transition-all'
+                : 'px-2.5 py-1 rounded-md text-[12px] font-bold text-zinc-500 dark:text-zinc-400 transition-all';
+        });
+    }
+
+    function showQuickToast(msg) {
+        let el = document.getElementById('bf-quick-toast');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'bf-quick-toast';
+            el.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 58px);left:50%;transform:translateX(-50%) translateY(-6px);background:rgba(15,23,42,0.92);color:#fff;font-size:12px;font-weight:700;padding:6px 14px;border-radius:999px;z-index:99999;opacity:0;pointer-events:none;transition:opacity 0.18s ease,transform 0.18s ease;';
+            document.body.appendChild(el);
+        }
+        el.textContent = msg;
+        el.style.opacity = '1';
+        el.style.transform = 'translateX(-50%) translateY(0)';
+        clearTimeout(el._t);
+        el._t = setTimeout(() => {
+            el.style.opacity = '0';
+            el.style.transform = 'translateX(-50%) translateY(-6px)';
+        }, 1200);
+    }
+
+    window.setMcqFontScale = function (scale, silent) {
+        const parsed = parseFloat(scale);
+        const valid = SCALES.find(x => Math.abs(x.val - parsed) < 0.02) || SCALES[1];
+        document.documentElement.style.setProperty('--mcq-font-scale', String(valid.val));
+        try { localStorage.setItem(FONT_KEY, String(valid.val)); } catch (e) {}
+        syncProfileFontButtons(valid.val);
+        if (!silent) showQuickToast('MCQ Text: ' + valid.label);
+    };
+
+    window.cycleMcqFontSize = function () {
+        let current = 1;
+        try { current = parseFloat(localStorage.getItem(FONT_KEY) || '1') || 1; } catch (e) {}
+        const idx = SCALES.findIndex(x => Math.abs(x.val - current) < 0.02);
+        const next = SCALES[(idx + 1) % SCALES.length];
+        window.setMcqFontScale(next.val, false);
+    };
+
+    window._shuffleOnReattempt = false;
+    window.toggleShuffleOnReattempt = function () {
+        window._shuffleOnReattempt = !window._shuffleOnReattempt;
+        const bg = document.getElementById('shuffle-reattempt-toggle-bg');
+        const thumb = document.getElementById('shuffle-reattempt-toggle-thumb');
+        if (bg) {
+            bg.classList.toggle('bg-[#34c759]', window._shuffleOnReattempt);
+            bg.classList.toggle('bg-zinc-300', !window._shuffleOnReattempt);
+            bg.classList.toggle('dark:bg-zinc-700', !window._shuffleOnReattempt);
+        }
+        if (thumb) {
+            thumb.classList.toggle('translate-x-[18px]', window._shuffleOnReattempt);
+            thumb.classList.toggle('translate-x-0', !window._shuffleOnReattempt);
+        }
+    };
+
+    const init = () => {
+        let saved = 1;
+        try { saved = parseFloat(localStorage.getItem(FONT_KEY) || '1') || 1; } catch (e) {}
+        window.setMcqFontScale(saved, true);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+})();
+</script>
 </body>
 </html>
