@@ -17,6 +17,12 @@
     <!-- Admin-Style Dynamic Fullscreen PWA Installation + Local HTML Shell Cache -->
     <script>
         (function () {
+            try {
+                if (localStorage.getItem('app-theme') === 'dark') {
+                    document.documentElement.classList.remove('light');
+                    document.documentElement.classList.add('dark');
+                }
+            } catch (e) {}
             const startUrl = window.location.pathname || "/";
             const manifest = {
                 name: "BLOCKIFY",
@@ -24,9 +30,8 @@
                 start_url: startUrl,
                 scope: "/",
                 display: "standalone",
-                display_override: ["standalone", "fullscreen"],
                 orientation: "portrait",
-                background_color: "#09090B",
+                background_color: (function(){ try { return localStorage.getItem('app-theme') === 'dark' ? '#000000' : '#F2F2F7'; } catch(e) { return '#F2F2F7'; } })(),
                 theme_color: "#064e3b",
                 icons: [
                     { src: "https://www.modmedicalis.com/IMG_0638.jpeg", sizes: "192x192", type: "image/jpeg", purpose: "any maskable" },
@@ -317,9 +322,8 @@
         html {
             position: relative !important;
             width: 100% !important;
-            height: 100% !important;
+            height: 100vh !important;
             min-height: 100vh !important;
-            min-height: 100lvh !important;
             margin: 0 !important;
             padding: 0 !important;
             overflow: hidden !important;
@@ -331,9 +335,7 @@
             position: relative !important;
             width: 100% !important;
             height: 100vh !important;
-            height: 100dvh !important;
-            height: var(--app-vh, 100dvh) !important;
-            min-height: 100lvh !important;
+            min-height: 100vh !important;
             margin: 0 !important;
             padding: 0 !important;
             overflow: hidden !important;
@@ -355,11 +357,10 @@
             top: 0 !important;
             left: 0 !important;
             right: 0 !important;
-            bottom: 0 !important;
+            bottom: auto !important;
             width: 100% !important;
             height: 100vh !important;
-            height: 100dvh !important;
-            height: var(--app-vh, 100dvh) !important;
+            min-height: 100vh !important;
             margin: 0 !important;
             padding: 0 !important;
             overflow: hidden !important;
@@ -14605,8 +14606,10 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                 headerColor = '#000000';
                 canvasColor = '#000000';
             } else if (screenId === 'notes_viewer') {
-                headerColor = isDark ? '#121316' : '#ffffff'; // Quick Notes reader bar
-                canvasColor = isDark ? '#121316' : '#fafafc';
+                const notesEl = document.getElementById('screen-notes_viewer');
+                const isSepia = notesEl && notesEl.classList.contains('sepia-mode');
+                headerColor = isSepia ? '#f8f1e3' : (isDark ? '#121316' : '#ffffff');
+                canvasColor = isSepia ? '#f8f1e3' : (isDark ? '#121316' : '#fafafc');
             } else if (screenId === 'module_selection' || screenId === 'lo_selection' || screenId === 'session_builder' || screenId === 'analytics' || screenId === 'result_screen' || screenId === 'one_liners' || screenId === 'b9_viewer') {
                 headerColor = isDark ? '#09090B' : '#F7F7F8'; // Minimal native screens sticky blur top
                 canvasColor = isDark ? '#000000' : '#F2F2F7';
@@ -14621,19 +14624,14 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
             // 1. Sync PWA meta theme-color tag
             if (meta) meta.setAttribute('content', headerColor);
 
-            // 2. Keep notch overlay transparent so the screen's real header/gradient extends seamlessly behind the notch
+            // 2. Keep notch overlay ALWAYS transparent so every screen's real header/gradient extends seamlessly behind the notch
             if (cap) {
-                const isGradientTop = (screenId === 'profile' || screenId === 'login' || screenId === 'mcq_screen' || screenId === 'dashboard' || screenId === 'blockifai' || screenId === 'explore' || screenId === 'shared_mcq');
-                if (isGradientTop) {
-                    cap.style.setProperty('background', 'transparent', 'important');
-                    cap.style.setProperty('background-color', 'transparent', 'important');
-                } else {
-                    cap.style.setProperty('background', headerColor, 'important');
-                    cap.style.setProperty('background-color', headerColor, 'important');
-                }
+                cap.style.setProperty('background', 'transparent', 'important');
+                cap.style.setProperty('background-color', 'transparent', 'important');
+                cap.style.setProperty('transition', 'none', 'important');
             }
 
-            // 3. Keep base canvas strictly matching to prevent any bleed
+            // 3. Keep base canvas & active bottom strictly matching with zero transition lag
             document.documentElement.style.setProperty('background-color', canvasColor, 'important');
             document.body.style.setProperty('background-color', canvasColor, 'important');
             const appWrap = document.getElementById('app-container');
@@ -15598,20 +15596,27 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                 // Switch to Sepia (Warm Paper)
                 notesReaderConfig.themeMode = 'sepia';
                 screen.classList.add('sepia-mode');
+                document.documentElement.classList.remove('dark');
+                document.documentElement.classList.add('light');
                 if (icon) icon.setAttribute('data-lucide', 'book');
             } else if (notesReaderConfig.themeMode === 'sepia') {
                 // Switch to Dark / OLED
                 notesReaderConfig.themeMode = 'dark';
                 screen.classList.remove('sepia-mode');
+                document.documentElement.classList.remove('light');
                 document.documentElement.classList.add('dark');
+                try { localStorage.setItem('app-theme', 'dark'); } catch (e) {}
                 if (icon) icon.setAttribute('data-lucide', 'moon');
             } else {
                 // Back to Clean Light
                 notesReaderConfig.themeMode = 'default';
                 screen.classList.remove('sepia-mode');
                 document.documentElement.classList.remove('dark');
+                document.documentElement.classList.add('light');
+                try { localStorage.setItem('app-theme', 'light'); } catch (e) {}
                 if (icon) icon.setAttribute('data-lucide', 'sun-medium');
             }
+            if (typeof syncTopNotchColor === 'function') syncTopNotchColor('notes_viewer');
             lucide.createIcons();
         };
 
@@ -20697,11 +20702,11 @@ Return ONLY valid JSON:
                 gsap.fromTo(btn, { scale: 0.84 }, { scale: 1, duration: 0.45, ease: 'elastic.out(1, 0.55)' });
             }
 
+            root.classList.remove('light', 'dark');
+            root.classList.add(next);
+            localStorage.setItem('app-theme', next);
+            try { syncTopNotchColor(appState.currentScreen); } catch(e){}
             requestAnimationFrame(() => {
-                root.classList.remove('light', 'dark');
-                root.classList.add(next);
-                localStorage.setItem('app-theme', next);
-                try { syncTopNotchColor(appState.currentScreen); } catch(e){}
                 try { updateThemeButtonUI(next); } catch(e){}
                 try { renderProfile(); } catch(e){}
                 try { applyVivaCardThemeColors(); } catch(e){}
@@ -24844,12 +24849,12 @@ RULES:
         window.setBlockifaiChatTheme = function(targetTheme) {
             const root = document.documentElement;
             root.classList.add('theme-animating');
+            root.classList.remove('light', 'dark');
+            root.classList.add(targetTheme);
+            localStorage.setItem('app-theme', targetTheme);
+            try { syncTopNotchColor(appState.currentScreen); } catch (e) {}
             requestAnimationFrame(() => {
-                root.classList.remove('light', 'dark');
-                root.classList.add(targetTheme);
-                localStorage.setItem('app-theme', targetTheme);
                 syncBlockifaiThemeButtonsUI();
-                try { syncTopNotchColor(appState.currentScreen); } catch (e) {}
                 try { updateThemeButtonUI(targetTheme); } catch (e) {}
             });
             clearTimeout(window._mcqThemeAnimTimer);
@@ -35242,7 +35247,7 @@ Return ONLY valid JSON:
                     // On notched/Dynamic Island iPhones in standalone black-translucent mode,
                     // innerHeight is shorter than screen.height by env(safe-area-inset-top).
                     const targetH = isPortrait
-                        ? Math.max(window.screen.height, window.innerHeight)
+                        ? Math.max(window.screen.height, window.innerHeight, document.documentElement.clientHeight || 0)
                         : Math.max(window.innerHeight, Math.min(window.screen.width, window.screen.height));
                     document.documentElement.style.setProperty('--app-vh', `${Math.round(targetH)}px`);
                 } else {
@@ -36170,31 +36175,30 @@ Return ONLY valid JSON:
 
     <!-- ================= ALL-IN-ONE SWIPEFY MODULE (RN + SRS + BLOCKIFAI INFINITY + SPLASH) ================= -->
     <style>
-        /* === TRUE EDGE-TO-EDGE FULLSCREEN PWA LOCK (FIXES IPHONE TOP & BOTTOM BARS) === */
+        /* === TRUE EDGE-TO-EDGE FULLSCREEN PWA LOCK (USES 100vh — FIXES iOS WEBKIT CHIN GAP) === */
         html, body {
-            position: fixed !important;
-            inset: 0 !important;
-            top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
+            position: relative !important;
+            top: 0 !important; right: 0 !important; left: 0 !important; bottom: auto !important;
             width: 100% !important;
-            height: var(--app-vh, 100lvh) !important;
-            min-height: 100lvh !important;
+            height: 100vh !important;
+            min-height: 100vh !important;
             margin: 0 !important;
             padding: 0 !important;
             overflow: hidden !important;
         }
         html:not(.kb-open) #app-container {
             position: fixed !important;
-            inset: 0 !important;
-            top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
+            top: 0 !important; right: 0 !important; left: 0 !important; bottom: auto !important;
             width: 100% !important;
-            height: var(--app-vh, 100lvh) !important;
-            min-height: 100lvh !important;
+            height: 100vh !important;
+            min-height: 100vh !important;
         }
         html.is-ios-standalone,
         html.is-ios-standalone body,
         html.is-ios-standalone:not(.kb-open) #app-container {
-            height: var(--app-vh, 100lvh) !important;
-            min-height: var(--app-vh, 100lvh) !important;
+            top: 0 !important; right: 0 !important; left: 0 !important; bottom: auto !important;
+            height: var(--app-vh, 100vh) !important;
+            min-height: var(--app-vh, 100vh) !important;
             max-height: none !important;
         }
         html.kb-open #app-container {
