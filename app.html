@@ -37,11 +37,16 @@
 
             const isSharedMcqLink = /[?#&]mcq=/i.test(window.location.href) || /\/app\/[^\/?#]+/i.test(window.location.pathname);
 
-            // Cache app HTML in browser Cache Storage for instant Homescreen launch
-            if (!isSharedMcqLink && 'caches' in window) {
+            // Cache app HTML cleanly in browser Cache Storage for instant offline-safe Homescreen launch
+            if (!isSharedMcqLink && 'caches' in window && navigator.onLine) {
                 caches.open('blockify-shell-v2').then((cache) => {
-                    cache.add(window.location.href).catch(() => {});
-                    cache.add('/app/index.html').catch(() => {});
+                    const cleanUrl = window.location.origin + (window.location.pathname || '/');
+                    fetch(cleanUrl, { cache: 'no-cache', credentials: 'same-origin' }).then((res) => {
+                        if (res && res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
+                            cache.put(cleanUrl, res.clone()).catch(() => {});
+                            cache.put('/app/index.html', res).catch(() => {});
+                        }
+                    }).catch(() => {});
                 }).catch(() => {});
             }
 
@@ -4059,7 +4064,14 @@ h1, h2, h3, h4, h5, h6, .font-display {
             const updateOfflineUI = () => {
                 const ov = document.getElementById('blockify-offline-overlay');
                 if (!ov) return;
-                const hasCached = !!(localStorage.getItem('blockify_last_uid') || localStorage.getItem('guest_active') === 'true');
+                let hasBlkCache = false;
+                try {
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const k = localStorage.key(i);
+                        if (k && k.startsWith('blk_ts_')) { hasBlkCache = true; break; }
+                    }
+                } catch (e) {}
+                const hasCached = !!(localStorage.getItem('blockify_last_uid') || localStorage.getItem('guest_active') === 'true' || hasBlkCache);
                 if (!navigator.onLine && !hasCached) ov.classList.add('active');
                 else ov.classList.remove('active');
             };
@@ -8526,7 +8538,7 @@ h1, h2, h3, h4, h5, h6, .font-display {
                     if ('caches' in window) {
                         const keys = await caches.keys();
                         for (let k of keys) {
-                            if (k !== 'blockify-shell-v1') await caches.delete(k);
+                            if (k !== 'blockify-shell-v2') await caches.delete(k);
                         }
                     }
                 }
@@ -13020,24 +13032,25 @@ window.toggleBlockiDecksList = function() {
 async function fetchGitHubFilesSequentially(baseUrl, maxLetters, progressCb = null) {
     let allData = [];
     const letters = Array.from({length: maxLetters}, (_, i) => String.fromCharCode(97 + i));
-    const cacheBuster = Date.now();
+    const querySuffix = window.__FORCE_MANUAL_REFRESH__ ? `?nocache=${Date.now()}` : '';
     const isBlock8Fetch = (typeof normalizeBlockName === 'function' && typeof appState !== 'undefined' && normalizeBlockName(appState.academicBlock) === 'VIII') || /\/b8(?:[^0-9]|$)/i.test(baseUrl);
     const chunkSize = isBlock8Fetch ? 4 : 2; // Fast parallel jsDelivr batches for Block VIII
     let loadedCount = 0;
     
-    // Capture the block active at start of fetch
+    // Capture the block & generation active at start of fetch
     const activeBlockAtStart = window.CURRENT_ACTIVE_BLOCK || appState.academicBlock;
+    const genAtStart = window.__BLOCK_FETCH_GEN__ || 0;
 
     for (let i = 0; i < letters.length; i += chunkSize) {
         // ABORT MECHANISM: If user switched blocks, kill this loop instantly to prevent OOM
-        if (activeBlockAtStart !== (window.CURRENT_ACTIVE_BLOCK || appState.academicBlock)) {
+        if (genAtStart !== (window.__BLOCK_FETCH_GEN__ || 0) || activeBlockAtStart !== (window.CURRENT_ACTIVE_BLOCK || appState.academicBlock)) {
             console.warn("Fetch aborted due to block switch. Saving RAM.");
             return [];
         }
 
         const chunk = letters.slice(i, i + chunkSize);
         const promises = chunk.map(char =>
-            fetchWithRetry(`${baseUrl}${char}.json?nocache=${cacheBuster}`, 2).then(res => {
+            fetchWithRetry(`${baseUrl}${char}.json${querySuffix}`, 2).then(res => {
                 loadedCount++;
                 if(progressCb) progressCb(loadedCount, maxLetters);
                 return res;
@@ -13135,22 +13148,22 @@ function getDB() {
 async function cacheFile(key, val) {
     try {
         const ts = Date.now();
-        _setLocalCacheFlag(key, ts);
         const db = await getDB();
         return await _withTimeout(new Promise((resolve) => {
             try {
                 const transaction = db.transaction(STORE_NAME, "readwrite");
                 const store = transaction.objectStore(STORE_NAME);
                 const request = store.put({ data: val, timestamp: ts }, key);
-                request.onsuccess = () => resolve();
-                request.onerror = () => resolve();
-            } catch (e) { resolve(); }
-        }), 4000, undefined);
-    } catch (e) {}
+                request.onsuccess = () => {
+                    _setLocalCacheFlag(key, ts);
+                    resolve(true);
+                };
+                request.onerror = () => resolve(false);
+            } catch (e) { resolve(false); }
+        }), 8000, false);
+    } catch (e) { return false; }
 }
 async function getCachedFile(key) {
-    // Instant 0ms cache-miss: if this key has never been downloaded locally, start fetching from GitHub immediately!
-    if (_hasLocalCacheFlag(key) === 0) return null;
     try {
         const db = await getDB();
         return await _withTimeout(new Promise((resolve) => {
@@ -13160,19 +13173,40 @@ async function getCachedFile(key) {
                 const request = store.get(key);
                 request.onsuccess = () => {
                     const result = request.result;
-                    if (result && typeof result === 'object' && result.data !== undefined) resolve(result.data);
-                    else resolve(result || null);
+                    if (result && typeof result === 'object' && result.data !== undefined) {
+                        if (result.timestamp) _setLocalCacheFlag(key, result.timestamp);
+                        resolve(result.data);
+                    } else if (result) {
+                        resolve(result);
+                    } else {
+                        resolve(null);
+                    }
                 };
                 request.onerror = () => resolve(null);
             } catch (e) { resolve(null); }
-        }), 500, null);
+        }), 3000, null);
     } catch (e) { return null; }
 }
 async function getCacheTimestamp(key) {
-    // Instant 0ms check via localStorage so first-time users & guests never wait on IndexedDB!
     const fastTs = _hasLocalCacheFlag(key);
     if (fastTs > 0) return fastTs;
-    return 0;
+    try {
+        const db = await getDB();
+        return await _withTimeout(new Promise((resolve) => {
+            try {
+                const transaction = db.transaction(STORE_NAME, "readonly");
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.get(key);
+                request.onsuccess = () => {
+                    const result = request.result;
+                    const ts = (result && typeof result === 'object' && result.timestamp) ? Number(result.timestamp) : (result ? Date.now() : 0);
+                    if (ts > 0) _setLocalCacheFlag(key, ts);
+                    resolve(ts);
+                };
+                request.onerror = () => resolve(0);
+            } catch (e) { resolve(0); }
+        }), 1500, 0);
+    } catch (e) { return 0; }
 }
 function isCacheFresh(timestamp, maxAgeMs = 12 * 60 * 60 * 1000) {
     return timestamp > 0 && (Date.now() - timestamp) < maxAgeMs;
@@ -13336,9 +13370,9 @@ return null;
                         else if (appState.currentScreen === 'lo_selection') renderLOs();
                         else if (appState.currentScreen === 'session_builder') renderSessionBuilder();
                     }
-                    // Only refresh silently in background if cache is older than 6 hours (prevents PWA boot spikes/crashes)
-                    if (!isCacheFresh(fullBlockTimestamp, 6 * 60 * 60 * 1000) && navigator.onLine) {
-                        setTimeout(() => refreshBlockInBackground(bNum), 2500);
+                    // Once downloaded locally, serve instantly with zero automatic background re-download
+                    if (window.__FORCE_MANUAL_REFRESH__ && navigator.onLine) {
+                        setTimeout(() => refreshBlockInBackground(bNum), 500);
                     }
                     return;
                 }
@@ -13516,15 +13550,12 @@ const blockToNum = { 'I':1, 'II':2, 'III':3, 'IV':4, 'V':5, 'VI':6, 'VII':7, 'VI
 const bNum = blockToNum[appState.academicBlock] || 1;
 // 🚀 CACHE-FIRST: Instant PWA reload
 const cacheKey = `full_notes_${bNum}`;
-const timestamp = await getCacheTimestamp(cacheKey);
-if (isCacheFresh(timestamp)) {
 const cached = await getCachedFile(cacheKey);
 if (cached && cached.length > 0) {
 NOTES_CACHE[bNum] = cached;
 if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = cached;
-refreshNotesInBackground(bNum);
+if (window.__FORCE_MANUAL_REFRESH__ && navigator.onLine) refreshNotesInBackground(bNum);
 return;
-}
 }
 // Fresh fetch
 if (NOTES_CACHE[bNum] && NOTES_CACHE[bNum].length > 0) return;
@@ -13685,8 +13716,13 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
             };
 
             const collected = [];
+            const genAtStart = window.__BLOCK_FETCH_GEN__ || 0;
+            const activeBlockAtStart = window.CURRENT_ACTIVE_BLOCK || appState.academicBlock;
             const WAVE_SIZE = 4;
             for (let i = 0; i < letters.length; i += WAVE_SIZE) {
+                if (genAtStart !== (window.__BLOCK_FETCH_GEN__ || 0) || activeBlockAtStart !== (window.CURRENT_ACTIVE_BLOCK || appState.academicBlock)) {
+                    return [];
+                }
                 const wave = letters.slice(i, i + WAVE_SIZE);
                 const results = await Promise.all(wave.map(fetchSingle));
                 let hitsInWave = 0;
@@ -13707,7 +13743,8 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
         }
 
         function saveVivaLocalFast(bNum, cards) {
-            try { localStorage.setItem(`viva_fast_b${bNum}`, JSON.stringify(cards)); } catch (e) {}
+            // Stored in IndexedDB instead of localStorage to avoid iOS 5MB QuotaExceeded crashes
+            try { localStorage.removeItem(`viva_fast_b${bNum}`); } catch (e) {}
         }
 
         window.ACTIVE_VIVA_FETCH_PROMISE = window.ACTIVE_VIVA_FETCH_PROMISE || {};
@@ -13723,31 +13760,13 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                 return;
             }
 
-            // 2. Instant Synchronous LocalStorage Cache (<1ms)
-            try {
-                const lsRaw = localStorage.getItem(`viva_fast_b${bNum}`);
-                if (lsRaw) {
-                    const parsed = JSON.parse(lsRaw);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        FLASH_CACHE[bNum] = parsed;
-                        APP_DATA.allFlashcards = parsed;
-                        refreshVivaInBackground(bNum);
-                        return;
-                    }
-                }
-            } catch (e) {}
-
-            // 3. IndexedDB Cache
-            const timestamp = await getCacheTimestamp(cacheKey);
-            if (isCacheFresh(timestamp)) {
-                const cached = await getCachedFile(cacheKey);
-                if (cached && cached.length > 0) {
-                    FLASH_CACHE[bNum] = cached;
-                    APP_DATA.allFlashcards = cached;
-                    saveVivaLocalFast(bNum, cached);
-                    refreshVivaInBackground(bNum);
-                    return;
-                }
+            // 2. IndexedDB Cache (Once downloaded, serves instantly without re-downloading or blowing localStorage quota)
+            const cached = await getCachedFile(cacheKey);
+            if (cached && cached.length > 0) {
+                FLASH_CACHE[bNum] = cached;
+                APP_DATA.allFlashcards = cached;
+                if (window.__FORCE_MANUAL_REFRESH__ && navigator.onLine) refreshVivaInBackground(bNum);
+                return;
             }
 
             // Deduplicate concurrent network fetches for the same block
@@ -13903,7 +13922,7 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                             refreshVisibleCurriculumUI();
                             scheduleStaggeredPrefetch();
                             hydratedFromCache = true;
-                            if (isCacheFresh(ts, 6 * 60 * 60 * 1000)) return;
+                            if (!window.__FORCE_MANUAL_REFRESH__) return;
                         }
                     } catch (e) {}
 
@@ -14567,8 +14586,8 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
                 headerColor = isDark ? '#064e3b' : '#059669'; // Cohesive emerald dashboard bar
                 canvasColor = isDark ? '#000000' : '#F2F2F7';
             } else if (screenId === 'profile') {
-                headerColor = isDark ? '#09090b' : '#f2f2f7';
-                canvasColor = isDark ? '#000000' : '#f2f2f7';
+                headerColor = '#047857';
+                canvasColor = isDark ? '#09090b' : '#f2f2f7';
             } else if (screenId === 'login') {
                 headerColor = '#10b981'; // Matches gradient start seamlessly
                 canvasColor = isDark ? '#09090b' : '#ffffff';
@@ -18977,10 +18996,17 @@ Return ONLY valid JSON:
             return s.replace(/\s*year\s*/gi, '').trim();
         }
 
+        window.__BLOCK_FETCH_GEN__ = window.__BLOCK_FETCH_GEN__ || 0;
         function changeBlock(block) {
             if (isBlockVGuestMode() && normalizeBlockName(block) !== 'V') return;
-            // ABORT PREVIOUS SYNC: Lock the global state so background fetchers die instantly
+            // ABORT PREVIOUS SYNC: Increment generation & lock global state so in-flight fetchers die instantly
+            window.__BLOCK_FETCH_GEN__ = (window.__BLOCK_FETCH_GEN__ || 0) + 1;
             window.CURRENT_ACTIVE_BLOCK = block;
+            window.__SYLLABUS_IN_FLIGHT_KEY__ = null;
+            window.__SYLLABUS_IN_FLIGHT_PROMISE__ = null;
+            window.ACTIVE_MCQ_FETCH_PROMISE = null;
+            window.ACTIVE_VIVA_FETCH_PROMISE = {};
+            if (window.ACTIVE_ALL_BUNDLE_PROMISE) window.ACTIVE_ALL_BUNDLE_PROMISE = {};
             
             appState.academicBlock = block;
             appState.academicYear = getYearForBlock(block);
@@ -18990,18 +19016,32 @@ Return ONLY valid JSON:
             } catch(e) {}
             appState.activeModuleTab = null; // Forces module tab to select modules[0] in the new block
             
-            // AGGRESSIVE MEMORY WIPE: Free up RAM before loading new block
+            // AGGRESSIVE MEMORY WIPE: Free ALL block RAM caches (IndexedDB stays intact on disk for instant load!)
             APP_DATA.allMCQs = [];
             APP_DATA.allNotes = [];
             APP_DATA.allFlashcards = [];
             if (window.ACTIVE_MCQ_MAP) window.ACTIVE_MCQ_MAP.clear();
             
+            MCQ_CACHE = {};
+            NOTES_CACHE = {};
+            FLASH_CACHE = {};
+            if (typeof ALL_BUNDLE_CACHE !== 'undefined' && ALL_BUNDLE_CACHE) {
+                for (const k in ALL_BUNDLE_CACHE) delete ALL_BUNDLE_CACHE[k];
+            }
+            if (typeof CLOZE_CACHE !== 'undefined' && CLOZE_CACHE) {
+                for (const k in CLOZE_CACHE) delete CLOZE_CACHE[k];
+            }
+            if (typeof ONELINERS_CACHE !== 'undefined' && ONELINERS_CACHE) {
+                for (const k in ONELINERS_CACHE) delete ONELINERS_CACHE[k];
+            }
+            window._mcqCountCacheRef = null;
+            window._mcqCountCacheSource = null;
             MCQ_INDEX_CACHE = {};
             window.LOADED_MCQ_FILES = {};
             loCountEstimateMap = {};
             
             renderProfile();
-            // Re-fetch the newly aligned syllabus dynamically
+            // Load the new block cleanly (instant from IndexedDB if already downloaded)
             fetchSyllabus();
         }
 
@@ -30903,9 +30943,7 @@ ${chunkText.substring(0, 9500)}`;
             renderSharedMcqCard();
         };
 
-        if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
-            }
+        // Duplicate SW registration removed to avoid scope conflicts with /app/sw.js
 
         function extractGuestDeepLinkBlock() {
             try {
@@ -31866,50 +31904,16 @@ window.addEventListener('resize', () => {
 
             const hasItems = (obj) => obj && ((obj.notes?.length || 0) + (obj.flashcards?.length || 0) + (obj.cloze?.length || 0) + (obj.oneliners?.length || 0) > 0);
 
-            // For Block 6: when online, always fetch fresh from GitHub Raw first (bypasses stale jsDelivr & IndexedDB cache)
-            if (isBlock6 && navigator.onLine) {
-                if (window.ACTIVE_ALL_BUNDLE_PROMISE[bNum]) return await window.ACTIVE_ALL_BUNDLE_PROMISE[bNum];
-                window.ACTIVE_ALL_BUNDLE_PROMISE[bNum] = (async () => {
-                    try {
-                        const fresh = await fetchAllBundleFilesFast(bNum, true, true);
-                        if (hasItems(fresh)) {
-                            ALL_BUNDLE_CACHE[bNum] = fresh;
-                            await cacheFile(cacheKey, fresh);
-                            mergeUnifiedBundleIntoCaches(bNum, true);
-                            return fresh;
-                        }
-                    } catch (e) {}
-                    // Offline/network-error fallback to IndexedDB
-                    try {
-                        const cached = await getCachedFile(cacheKey);
-                        if (hasItems(cached)) {
-                            ALL_BUNDLE_CACHE[bNum] = cached;
-                            mergeUnifiedBundleIntoCaches(bNum, true);
-                            return cached;
-                        }
-                    } catch (e) {}
-                    return { notes: [], flashcards: [], cloze: [], oneliners: [] };
-                })().finally(() => { delete window.ACTIVE_ALL_BUNDLE_PROMISE[bNum]; });
-                return await window.ACTIVE_ALL_BUNDLE_PROMISE[bNum];
-            }
-
-            const timestamp = await getCacheTimestamp(cacheKey);
-            if (isCacheFresh(timestamp)) {
-                const cached = await getCachedFile(cacheKey);
-                if (hasItems(cached)) {
-                    ALL_BUNDLE_CACHE[bNum] = cached;
-                    mergeUnifiedBundleIntoCaches(bNum, isBlock6);
-                    if (navigator.onLine) {
-                        fetchAllBundleFilesFast(bNum, true, true).then(fresh => {
-                            if (hasItems(fresh)) {
-                                ALL_BUNDLE_CACHE[bNum] = fresh;
-                                cacheFile(cacheKey, fresh);
-                                mergeUnifiedBundleIntoCaches(bNum, isBlock6);
-                            }
-                        }).catch(() => {});
+            // Cache-first forever: once downloaded to IndexedDB, serve instantly without re-downloading
+            if (!window.__FORCE_MANUAL_REFRESH__) {
+                try {
+                    const cached = await getCachedFile(cacheKey);
+                    if (hasItems(cached)) {
+                        ALL_BUNDLE_CACHE[bNum] = cached;
+                        mergeUnifiedBundleIntoCaches(bNum, isBlock6 || isBlock7);
+                        return cached;
                     }
-                    return cached;
-                }
+                } catch (e) {}
             }
 
             if (window.ACTIVE_ALL_BUNDLE_PROMISE[bNum]) return await window.ACTIVE_ALL_BUNDLE_PROMISE[bNum];
@@ -35216,6 +35220,9 @@ Return ONLY valid JSON:
                 (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
                 (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches);
 
+            if (isIphoneOrIpod && isStandalonePwa) {
+                document.documentElement.classList.add('is-ios-standalone');
+            }
             function syncFullViewportHeight() {
                 if (isIphoneOrIpod && isStandalonePwa) {
                     const isPortrait = window.matchMedia('(orientation: portrait)').matches;
@@ -35229,6 +35236,7 @@ Return ONLY valid JSON:
                     document.documentElement.style.removeProperty('--app-vh');
                 }
             }
+            window.__syncBlockifyViewportHeight = syncFullViewportHeight;
 
             syncFullViewportHeight();
             window.addEventListener('orientationchange', () => setTimeout(syncFullViewportHeight, 150));
@@ -36149,15 +36157,14 @@ Return ONLY valid JSON:
 
     <!-- ================= ALL-IN-ONE SWIPEFY MODULE (RN + SRS + BLOCKIFAI INFINITY + SPLASH) ================= -->
     <style>
-        /* === TRUE EDGE-TO-EDGE FULLSCREEN PWA LOCK (MATCHES BLOCKIFY WRAPPED) === */
+        /* === TRUE EDGE-TO-EDGE FULLSCREEN PWA LOCK (FIXES IPHONE TOP & BOTTOM BARS) === */
         html, body {
             position: fixed !important;
             inset: 0 !important;
             top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
             width: 100% !important;
-            height: 100% !important;
-            min-height: 100% !important;
-            max-height: 100% !important;
+            height: var(--app-vh, 100lvh) !important;
+            min-height: 100lvh !important;
             margin: 0 !important;
             padding: 0 !important;
             overflow: hidden !important;
@@ -36167,8 +36174,15 @@ Return ONLY valid JSON:
             inset: 0 !important;
             top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important;
             width: 100% !important;
-            height: 100% !important;
-            min-height: 100% !important;
+            height: var(--app-vh, 100lvh) !important;
+            min-height: 100lvh !important;
+        }
+        html.is-ios-standalone,
+        html.is-ios-standalone body,
+        html.is-ios-standalone:not(.kb-open) #app-container {
+            height: var(--app-vh, 100lvh) !important;
+            min-height: var(--app-vh, 100lvh) !important;
+            max-height: none !important;
         }
         html.kb-open #app-container {
             position: fixed !important;
@@ -36557,7 +36571,10 @@ Return ONLY valid JSON:
 
         (function enforceEdgeToEdgePwa() {
             const clearVh = () => {
-                if (!document.documentElement.classList.contains('kb-open')) {
+                if (document.documentElement.classList.contains('kb-open')) return;
+                if (typeof window.__syncBlockifyViewportHeight === 'function') {
+                    window.__syncBlockifyViewportHeight();
+                } else if (!document.documentElement.classList.contains('is-ios-standalone')) {
                     document.documentElement.style.removeProperty('--app-vh');
                 }
             };
