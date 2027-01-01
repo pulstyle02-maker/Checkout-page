@@ -5,12 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta id="meta-theme-color" name="theme-color" content="#064e3b">
     
-    <!-- Apple & Fullscreen PWA Fallbacks -->
+    <!-- Apple & Fullscreen PWA Meta (Edge-to-Edge Standalone) -->
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-touch-fullscreen" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="BLOCKIFY">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="apple-touch-icon" href="https://www.modmedicalis.com/IMG_0638.jpeg">
+    <link rel="apple-touch-icon" sizes="180x180" href="https://www.modmedicalis.com/IMG_0638.jpeg">
     <title>BLOCKIFY</title>
 
     <!-- Admin-Style Dynamic Fullscreen PWA Installation + Local HTML Shell Cache -->
@@ -1967,8 +1968,8 @@ backface-visibility: hidden;
     height: calc(env(safe-area-inset-top, 0px) + 1px) !important;
     z-index: 9999 !important;
     pointer-events: none !important;
-    background-color: #064e3b;
-    transition: background-color 0.25s ease;
+    background: transparent !important;
+    transition: none !important;
 }
 
 /* 3. Headers own the top notch inset; bottom controls clear the home indicator via safe-area */
@@ -10116,14 +10117,16 @@ return null;
 
         function initTheme() {
             const theme = localStorage.getItem('app-theme') || 'light';
-            document.documentElement.className = theme;
-            updateThemeButtonUI(theme);
+            document.documentElement.classList.remove('light', 'dark');
+            document.documentElement.classList.add(theme === 'dark' ? 'dark' : 'light');
         }
-
         function toggleTheme() {
-            const current = document.documentElement.className;
-            const next = current === 'dark' ? 'light' : 'dark';
-            document.documentElement.className = next;
+            const isDark = document.documentElement.classList.contains('dark');
+            const next = isDark ? 'light' : 'dark';
+            document.documentElement.classList.remove('light', 'dark');
+            document.documentElement.classList.add(next);
+            if (typeof syncTopNotchColor === 'function') syncTopNotchColor(appState.currentScreen || 'dashboard');
+            if (typeof window.__syncBlockifyViewportHeight === 'function') window.__syncBlockifyViewportHeight();
             localStorage.setItem('app-theme', next);
             updateThemeButtonUI(next);
         }
@@ -14469,6 +14472,7 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
 
                 activeScreenEl.classList.add('active');
                 activeScreenEl.scrollTop = 0;
+                if (typeof syncTopNotchColor === 'function') syncTopNotchColor(screenId);
 
                 // Smooth, subtle directional flow transition across all pages & selection screens
                 if (typeof gsap !== 'undefined' && prevActive !== activeScreenEl) {
@@ -14617,10 +14621,16 @@ if (bNum === (blockToNum[appState.academicBlock] || 1)) APP_DATA.allNotes = allN
             // 1. Sync PWA meta theme-color tag
             if (meta) meta.setAttribute('content', headerColor);
 
-            // 2. Sync physical notch overlay cap
+            // 2. Keep notch overlay transparent so the screen's real header/gradient extends seamlessly behind the notch
             if (cap) {
-                cap.style.setProperty('background', headerColor, 'important');
-                cap.style.setProperty('background-color', headerColor, 'important');
+                const isGradientTop = (screenId === 'profile' || screenId === 'login' || screenId === 'mcq_screen' || screenId === 'dashboard' || screenId === 'blockifai' || screenId === 'explore' || screenId === 'shared_mcq');
+                if (isGradientTop) {
+                    cap.style.setProperty('background', 'transparent', 'important');
+                    cap.style.setProperty('background-color', 'transparent', 'important');
+                } else {
+                    cap.style.setProperty('background', headerColor, 'important');
+                    cap.style.setProperty('background-color', headerColor, 'important');
+                }
             }
 
             // 3. Keep base canvas strictly matching to prevent any bleed
@@ -18835,8 +18845,11 @@ Return ONLY valid JSON:
         function toggleTheme() {
             const isDark = document.documentElement.classList.contains('dark');
             const next = isDark ? 'light' : 'dark';
-            document.documentElement.className = next;
+            document.documentElement.classList.remove('light', 'dark');
+            document.documentElement.classList.add(next);
             localStorage.setItem('app-theme', next);
+            if (typeof syncTopNotchColor === 'function') syncTopNotchColor(appState.currentScreen || 'profile');
+            if (typeof window.__syncBlockifyViewportHeight === 'function') window.__syncBlockifyViewportHeight();
             renderProfile(); // Instantly visually animate the toggle
         }
 
